@@ -6,117 +6,129 @@ namespace Tests;
 
 public class TimelineTests
 {
-    private static readonly Unit Hero = Create(false).Units[0];
-    private static readonly Unit Enemy = Create(false).Units[2];
-    private static readonly Unit Healer = Create(false).Units[1];
+    private static readonly Unit A = Create(false).Units[0];
+    private static readonly Unit B = Create(false).Units[2] with { Speed = 60, MaxHp = 100, Basic = Strike };
+    private static readonly Unit Medic = Create(false).Units[1];
     private static Recording Fight(int ticks, params Unit[] units) =>
         Simulation.Run(new([.. units], 42, ticks));
 
     [Fact]
-    public void EqualTickHealPrecedesDamageEvenWithHigherActorId()
+    public void EmptyGaugesAccumulateSpeedAndKeepFractionalProgress()
     {
-        var b = Create(false);
-        var healer = Healer with
-        {
-            Id = 20, Orders = [new(Mend with { CastTicks = 10 }, Condition.BelowPercent, 50), Order.Wait]
-        };
-        var run = Fight(65, Hero, healer, Enemy, b.Units[3]);
-        Assert.Collection(run.Events.Where(e => e.Tick == 60),
-            e => Assert.True(e.Kind == EventKind.Heal && e.After == 70),
-            e => Assert.True(e.Kind == EventKind.Damage && e.After == 10),
-            e => Assert.True(e.Actor == Knight && e.Kind == EventKind.Wait));
+        var run = Fight(70, A with { Speed = 55 }, B with { Speed = 1 });
+        Assert.All(run.Frames[0].Units, s => Assert.Equal(0, s.Gauge));
+        Assert.Equal(new[] { 22, 44, 66 }, run.Events.Where(e => e.Kind == EventKind.Damage).Select(e => e.Tick));
+        Assert.Equal(10, run.Frames[22].Units[0].Gauge);
+        Assert.Equal(30, run.Frames[66].Units[0].Gauge);
     }
 
     [Fact]
-    public void EqualTargetsAndSimultaneousHitsUseStableIds()
+    public void SpeedBeatsFirstRuleAndLethalHitCancelsSlowerAction()
     {
-        var low = Hero with { Id = 7 };
-        var high = Healer with { Id = 8, Orders = [Order.Wait] };
-        var shooter = Enemy with { Orders = [new(Strike with { Target = Target.Ranged })] };
-        var second = shooter with { Id = 2, Cell = new(0, Rank.Back) };
-        var run = Fight(12, high, shooter, low, second);
-        var hits = run.Events.Where(e => e.Kind == EventKind.Damage);
-        Assert.Equal(new[] { 2, 3 }, hits.Select(e => e.Actor));
-        Assert.All(hits, e => Assert.Equal(7, e.Target));
-    }
-
-    [Fact]
-    public void EmptyFrontExposesBackRankToBellKeeper()
-    {
-        var exposed = Healer with { Id = 5, Cell = new(2, Rank.Back), Orders = [Order.Wait] };
-        var run = Fight(65, Hero, Healer, exposed, Enemy, Create(false).Units[3]);
-        var strike = Assert.Single(run.Events, e => e.Actor == Keeper && e.Kind == EventKind.Damage);
-        Assert.Equal(5, strike.Target);
-        Assert.Equal(20, strike.After);
-    }
-
-    [Fact]
-    public void MeleePrefersLeftAtEqualDistanceAndScreensBackline()
-    {
-        var left = Hero with { Id = 10, Cell = new(0, Rank.Front) };
-        var right = Hero with { Cell = new(2, Rank.Front) };
-        var back = Healer with { Cell = new(0, Rank.Back), Orders = [] };
-        var run = Fight(12, left, right, back, Enemy with { Orders = [] });
-        Assert.Equal(10, Assert.Single(run.Events, e => e.Kind == EventKind.Damage).Target);
-        Assert.Contains(run.Events, e => e.Actor == Cleric && e.Rule == 0 &&
-            e.Kind == EventKind.Wait && e.Reason == "No legal target");
-        Assert.True(back.Cell.Adjacent(left.Cell));
-        Assert.False(back.Cell.Adjacent(Enemy.Cell));
-    }
-
-    [Fact]
-    public void SkippedRuleFallsThroughAndRecoveryUsesExactBoundary()
-    {
-        var fighter = Hero with { Orders = [new(Mend, Condition.BelowPercent, 50)] };
-        var run = Fight(31, fighter, Enemy with { Orders = [Order.Wait] });
-        Assert.Equal(new[] { 0, 18 }, run.Events.Where(e => e.Kind == EventKind.Cast && e.Rule == 0).Select(e => e.Tick));
-        Assert.Equal(new[] { 12, 30 }, run.Events.Where(e => e.Kind == EventKind.Damage).Select(e => e.Tick));
-        Assert.Contains(run.Events, e => e.Kind == EventKind.Skipped && e.Rule == 1);
-    }
-
-    [Fact]
-    public void InterruptAndDamageShareOneOriginAndPreventSameTickStrike()
-    {
-        var bash = Strike with { Effects = [new(EffectKind.Damage, 20), new(EffectKind.Interrupt)] };
-        var run = Fight(13, Hero with { Id = 8, Orders = [new(bash)] }, Enemy with { Orders = [] });
+        var faster = A with { Speed = 61 };
+        var slower = B with { MaxHp = 15, Orders = [new(Strike)] };
+        var run = Fight(25, slower, faster);
+        Assert.Equal(Outcome.CompanyWon, run.Result);
         var hit = Assert.Single(run.Events, e => e.Kind == EventKind.Damage);
-        var interrupt = Assert.Single(run.Events, e => e.Kind == EventKind.Interrupted);
+        Assert.Equal((20, Knight, 0), (hit.Tick, hit.Actor, hit.Rule));
         var cancel = Assert.Single(run.Events, e => e.Kind == EventKind.Cancelled);
-        Assert.Equal(hit.CastId, interrupt.CastId);
-        Assert.Equal(hit.CastId, cancel.CausedBy);
-        Assert.Equal(Guard, cancel.Actor);
-        Assert.Equal("Interrupted", cancel.Reason);
-        Assert.Equal(80, hit.After);
+        Assert.Equal((Guard, 1, "Actor died"), (cancel.Actor, cancel.Rule, cancel.Reason));
+        Assert.Equal(hit.ActionId, cancel.CausedBy);
     }
 
     [Fact]
-    public void DeathCancelsPendingCastImmediatelyAndEndsBattle()
+    public void SameSpeedUsesRuleIndexWithFallbackLast()
     {
-        var run = Fight(65, Hero with { MaxHp = 10, Orders = [new(Strike with { CastTicks = 15 })] },
-            Enemy with { Orders = [] });
-        Assert.Equal(Outcome.OppositionWon, run.Result);
-        Assert.Equal(12, run.Frames[^1].Tick);
-        Assert.Contains(run.Events, e => e.Kind == EventKind.Cancelled && e.Reason == "Caster died");
-        Assert.Null(run.Frames[^1].Units[0].Pending);
+        var never = new Order(Mend, Condition.BelowPercent, 50);
+        var priority = B with { Orders = [never, new(Strike)] };
+        foreach (var late in new[] { A, A with { Orders = [never, never, new(Strike)] } })
+        {
+            var run = Fight(20, late, priority);
+            Assert.Equal(new[] { Guard, Knight }, run.Events.Where(e => e.Kind == EventKind.Damage).Select(e => e.Actor));
+            Assert.Equal(42u, run.FinalRandomState);
+        }
     }
 
     [Fact]
-    public void NinetySecondsOfWaitingTimesOut()
+    public void SeededFinalDrawReplaysRegardlessOfInputOrderAndCanFavorEitherSide()
     {
-        var run = Fight(1800, Hero, Enemy with { Orders = [Order.Wait] });
+        var winners = new HashSet<int>();
+        foreach (uint seed in new uint[] { 42, 1000, 321, 5000, 9999 })
+        {
+            var first = Simulation.Run(new([A, B], seed, 20));
+            var other = Simulation.Run(new([B, A], seed, 20));
+            Assert.Equal(first.Events.ToArray(), other.Events.ToArray());
+            var choice = first.Events.First(e => e.Kind == EventKind.Chosen);
+            Assert.Contains("seeded tie", choice.Reason);
+            winners.Add(choice.Actor);
+        }
+        Assert.Equal(2, winners.Count);
+    }
+
+    [Fact]
+    public void SimultaneousDecisionsDoNotReactToEarlierResolution()
+    {
+        var fast = B with { Speed = 61, Basic = Strike with { Effects = [new(EffectKind.Damage, 70)] } };
+        var healer = Medic with { Speed = 60 };
+        var run = Fight(20, A with { Speed = 1 }, fast, healer);
+        Assert.Equal(30, run.Frames[^1].Units[0].Hp);
+        Assert.Contains(run.Events, e => e.Actor == Cleric && e.Kind == EventKind.Damage && e.Action == "Light bolt");
+        Assert.DoesNotContain(run.Events, e => e.Kind == EventKind.Heal);
+    }
+
+    [Fact]
+    public void LostTargetSpendsTurnWithoutRetargeting()
+    {
+        var run = Fight(21, A with { Speed = 61 }, Medic with { Speed = 60 },
+            B with { MaxHp = 10, Speed = 1 }, Create(false).Units[3]);
+        var cancelled = Assert.Single(run.Events, e => e.Kind == EventKind.Cancelled);
+        Assert.Equal("Target died", cancelled.Reason);
+        Assert.Equal(60, run.Frames[^1].Units.Single(s => s.Id == Cleric).Gauge);
+        Assert.Equal(90, run.Frames[^1].Units.Single(s => s.Id == Keeper).Hp);
+    }
+
+    [Fact]
+    public void ScreensAndLaneTiesRespectFormation()
+    {
+        var left = A with { Id = 10, Cell = new(0, Rank.Front) };
+        var right = A with { Cell = new(2, Rank.Front) };
+        var back = A with { Id = 9, Cell = new(0, Rank.Back) };
+        var run = Fight(20, left, right, back, B);
+        Assert.Contains(run.Events, e => e.Actor == Guard && e.Target == 10);
+        Assert.Contains(run.Events, e => e.Actor == 9 && e.Action == "Throw" && e.Kind == EventKind.Damage);
+        Assert.True(back.Cell.Adjacent(left.Cell));
+        Assert.False(back.Cell.Adjacent(B.Cell));
+    }
+
+    [Fact]
+    public void OpeningAdvantageDoesNotChangeIntervalAndEffectsCompose()
+    {
+        var combo = Strike with { Effects = [new(EffectKind.Damage, 6), new(EffectKind.Damage, 4)] };
+        var run = Fight(20, A with { OpeningGauge = Battle.FullGauge, Basic = combo }, B with { Speed = 1 });
+        var hits = run.Events.Where(e => e.Kind == EventKind.Damage).ToArray();
+        Assert.Equal(new[] { 0, 0, 20, 20 }, hits.Select(e => e.Tick));
+        Assert.Equal(hits[0].ActionId, hits[1].ActionId);
+        Assert.Equal(80, hits[^1].After);
+    }
+
+    [Fact]
+    public void NinetySecondLimitStillResolvesFinalTick()
+    {
+        var run = Fight(1800, A with { Speed = 2 }, B with { Speed = 1 });
         Assert.Equal(Outcome.Timeout, run.Result);
-        Assert.Equal(1800, run.Frames[^1].Tick);
+        Assert.Equal(1800, run.Events[^1].Tick);
     }
 
     [Fact]
     public void DeploymentRejectsInvalidInputs()
     {
-        void Invalid(Unit u) => Assert.Throws<ArgumentException>(() => Fight(60, Hero, u, Enemy));
-        Invalid(Healer with { Id = Knight });
-        Invalid(Healer with { Cell = Hero.Cell });
-        Invalid(Healer with { Cell = new(3, Rank.Front) });
-        Invalid(Healer with { Orders = [new(Mend, Condition.LethalWithinSecond)] });
-        Invalid(Healer with { Orders = [new(Mend with { CastTicks = 0 })] });
-        Invalid(Healer with { Orders = [.. Enumerable.Repeat(Order.Wait, 7)] });
+        void Invalid(Unit u) => Assert.Throws<ArgumentException>(() => Fight(60, A, u, B));
+        Invalid(Medic with { Id = Knight });
+        Invalid(Medic with { Cell = A.Cell });
+        Invalid(Medic with { Cell = new(3, Rank.Front) });
+        Invalid(Medic with { Orders = [new(Mend, Condition.LethalWithinSecond)] });
+        Invalid(Medic with { Speed = 0 });
+        Invalid(Medic with { OpeningGauge = -1 });
+        Invalid(Medic with { Orders = [.. Enumerable.Repeat(new Order(Mend), 7)] });
     }
 }

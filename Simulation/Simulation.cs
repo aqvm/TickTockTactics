@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace TickTockTactics;
 
 public static partial class Simulation
@@ -10,7 +8,6 @@ public static partial class Simulation
         return new Timeline(input).Record();
     }
 
-    // Only immutable definitions and immutable per-unit records cross the fork boundary.
     private sealed partial class Timeline
     {
         private readonly Battle battle;
@@ -18,16 +15,14 @@ public static partial class Simulation
         private readonly Dictionary<int, Status> state;
         private readonly List<Entry> events = [];
         private uint random;
-        private int nextCast;
-        private int tick;
-        private int forecasts;
+        private int nextAction, tick, forecasts;
         private readonly bool projecting;
 
         public Timeline(Battle input)
         {
             battle = input;
             units = [.. input.Units.OrderBy(u => u.Id)];
-            state = units.ToDictionary(u => u.Id, u => new Status(u.Id, u.MaxHp, 0, null));
+            state = units.ToDictionary(u => u.Id, u => new Status(u.Id, u.MaxHp, u.OpeningGauge));
             random = input.Seed;
         }
 
@@ -37,7 +32,7 @@ public static partial class Simulation
             units = live.units;
             state = new(live.state);
             tick = live.tick;
-            nextCast = live.nextCast;
+            nextAction = live.nextAction;
             random = live.random;
             projecting = true;
         }
@@ -58,98 +53,106 @@ public static partial class Simulation
             List<Frame> frames = [];
             while (true)
             {
-                Resolve();
-                var result = Finished();
-                if (result is null) Decide();
+                TakeTurns();
                 frames.Add(new(tick, [.. units.Select(u => state[u.Id])]));
-                if (result is { } done)
+                if (Finished() is { } done)
                     return new(battle, done, [.. frames], [.. events], random, forecasts);
-                tick++;
+                Advance();
             }
         }
 
-        // Enter after this tick's impacts. Include impacts exactly one second away.
+        private void Advance()
+        {
+            tick++;
+            foreach (var u in units.Where(Alive))
+            {
+                var s = state[u.Id];
+                state[u.Id] = s with { Gauge = s.Gauge + u.Speed };
+            }
+        }
+
+        // Fork after gauge gain but before choices. Include this tick and the exact horizon.
         private Prediction[] Project()
         {
             if (projecting) throw new InvalidOperationException("Nested forecast.");
             forecasts++;
             var fork = new Timeline(this);
-            while (fork.tick < tick + Battle.TicksPerSecond && fork.Finished() is null)
+            while (true)
             {
-                fork.Decide();
-                fork.tick++;
-                fork.Resolve();
+                fork.TakeTurns();
+                if (fork.tick == tick + Battle.TicksPerSecond || fork.Finished() != null) break;
+                fork.Advance();
             }
             return [.. fork.events.Where(e => e.Kind == EventKind.Death)
                 .Select(e => new Prediction(e.Tick, e.Actor, e.Target!.Value, e.Action))];
         }
 
-        private void Resolve()
+        private uint Next(uint count)
         {
-            // Materialize before interrupts, deaths or the last effect clear a pending cast.
-            var impacts = units.Select(u => state[u.Id].Pending).OfType<Cast>()
-                .Where(c => c.Due == tick)
-                .SelectMany(c => c.Ability.Effects.Select(effect => (Cast: c, Effect: effect)))
-                .OrderBy(x => x.Effect.Kind).ThenBy(x => x.Cast.Actor).ThenBy(x => x.Cast.Id)
-                .ToArray();
-
-            foreach (var (cast, effect) in impacts)
+            // Mix the seed before the first draw so neighboring seeds can produce different openings.
+            unchecked
             {
-                if (state[cast.Actor].Pending != cast) continue;
-                var actor = units.Single(u => u.Id == cast.Actor);
-                if (!Targets(actor, cast.Ability.Target).Any(u => u.Id == cast.Target))
-                {
-                    if (state[cast.Target].Hp == 0)
-                    {
-                        Cancel(cast, "Target died", state[cast.Target].KilledByCast);
-                    }
-                    else Cancel(cast, "Target out of reach");
-                    continue;
-                }
-                Apply(cast, effect);
+                uint x = random += 0x9e3779b9u;
+                x = (x ^ (x >> 16)) * 0x21f0aaadu;
+                x = (x ^ (x >> 15)) * 0x735a2d97u;
+                x ^= x >> 15;
+                return (uint)(((ulong)x * count) >> 32);
             }
-
-            foreach (var u in units)
-                if (state[u.Id].Pending?.Due == tick)
-                    state[u.Id] = state[u.Id] with { Pending = null };
         }
 
-        private void Cancel(Cast c, string reason, int? cause = null)
+        private void TakeTurns()
         {
-            state[c.Actor] = state[c.Actor] with { Pending = null };
-            events.Add(new(tick, EventKind.Cancelled, c.Actor, c.Rule, c.Ability.Name,
-                c.Target, c.Id, c.Due, reason, After: state[c.Target].Hp, CausedBy: cause));
-        }
-
-        private void Apply(Cast c, Effect effect)
-        {
-            var target = state[c.Target];
-            Entry Impact(EventKind kind) => new(tick, kind, c.Actor, c.Rule, c.Ability.Name,
-                c.Target, c.Id, c.Due, Before: target.Hp, After: state[c.Target].Hp);
-
-            if (effect.Kind == EffectKind.Interrupt)
+            var choices = Decide();
+            if (choices.Count == 0) return;
+            // A draw is needed only inside a true tie. Shuffle from canonical actor ID order.
+            int sequence = 0;
+            foreach (var group in choices.GroupBy(c => (c.Actor.Speed, Priority: c.Rule == 0 ? int.MaxValue : c.Rule))
+                         .OrderByDescending(g => g.Key.Speed).ThenBy(g => g.Key.Priority))
             {
-                events.Add(Impact(EventKind.Interrupted) with
-                    { Reason = target.Pending is null ? "No active cast" : target.Pending.Ability.Name });
-                if (target.Pending is { } pending) Cancel(pending, "Interrupted", c.Id);
+                var tied = group.ToArray();
+                for (int i = tied.Length - 1; i > 0; i--)
+                {
+                    int j = (int)Next((uint)i + 1);
+                    (tied[i], tied[j]) = (tied[j], tied[i]);
+                }
+                foreach (var choice in tied) Resolve(choice, ++sequence, tied.Length > 1);
+            }
+        }
+
+        private void Resolve(Choice c, int sequence, bool draw)
+        {
+            var actor = state[c.Actor.Id];
+            var target = state[c.Target.Id];
+            var entry = new Entry(tick, EventKind.Chosen, actor.Id, c.Rule, c.Ability.Name,
+                target.Id, ++nextAction, sequence, c.Reason + (draw ? " (seeded tie)" : ""), c.Forecast);
+            events.Add(entry);
+            if (actor.Hp == 0)
+            {
+                events.Add(entry with { Kind = EventKind.Cancelled, Reason = "Actor died", CausedBy = actor.KilledBy });
                 return;
             }
-
-            int amount = effect.Amount;
-            if (effect.BonusRoll > 0)
+            // Carry fractional progress, never bank a turn or retarget after simultaneous choices.
+            state[actor.Id] = actor with { Gauge = actor.Gauge - Battle.FullGauge };
+            if (target.Hp == 0)
             {
-                random = unchecked(1664525u * random + 1013904223u);
-                amount += (int)(((ulong)random * ((uint)effect.BonusRoll + 1)) >> 32);
+                events.Add(entry with { Kind = EventKind.Cancelled, Reason = "Target died", CausedBy = target.KilledBy });
+                return;
             }
-            bool heal = effect.Kind == EffectKind.Heal;
-            int maximum = units.Single(u => u.Id == c.Target).MaxHp;
-            int hp = heal ? (int)Math.Min(maximum, (long)target.Hp + amount) : Math.Max(0, target.Hp - amount);
-            state[c.Target] = target with { Hp = hp };
-            events.Add(Impact(heal ? EventKind.Heal : EventKind.Damage) with { Amount = amount });
-            if (hp != 0) return;
-            state[c.Target] = state[c.Target] with { KilledByCast = c.Id };
-            events.Add(Impact(EventKind.Death));
-            if (target.Pending is { } lost) Cancel(lost, "Caster died", c.Id);
+            foreach (var effect in c.Ability.Effects)
+            {
+                var before = state[target.Id];
+                int amount = effect.Amount;
+                if (effect.BonusRoll > 0) amount += (int)Next((uint)effect.BonusRoll + 1);
+                bool heal = effect.Kind == EffectKind.Heal;
+                int hp = heal ? (int)Math.Min(c.Target.MaxHp, (long)before.Hp + amount) : Math.Max(0, before.Hp - amount);
+                state[target.Id] = before with { Hp = hp, KilledBy = hp == 0 ? entry.ActionId : null };
+                var impact = entry with { Kind = heal ? EventKind.Heal : EventKind.Damage,
+                    Before = before.Hp, After = hp, Amount = amount, Forecast = null };
+                events.Add(impact);
+                if (hp != 0) continue;
+                events.Add(impact with { Kind = EventKind.Death });
+                break;
+            }
         }
     }
 }

@@ -24,17 +24,16 @@ foreach (var run in runs)
     Console.WriteLine("Tick   Time    Actor        Rule   Action");
     foreach (var e in run.Events)
     {
-        if (!args.Contains("--all") && e.Kind is EventKind.Wait or EventKind.Skipped && e.Tick != 0)
+        if (!args.Contains("--all") && e.Kind == EventKind.Skipped)
             continue;
 
         string target = e.Target is int id ? " -> " + names[id] : "";
         string label = e.Action + target;
         string detail = e.Kind switch
         {
-            EventKind.Cast => $"{label}   {e.Reason}, due {e.Due}",
-            EventKind.Cancelled => $"{label} fizzles. {e.Reason} ({e.After} HP)",
+            EventKind.Chosen => $"#{e.Sequence}  {label}   {e.Reason}",
+            EventKind.Cancelled => $"{label} fizzles. {e.Reason}",
             EventKind.Skipped => $"Skip {label}. {e.Reason}",
-            EventKind.Wait => e.Reason!,
             EventKind.Death => $"{names[e.Target!.Value]} dies",
             _ => $"{label}   {e.Kind} {e.Amount}   {e.Before} -> {e.After} HP"
         };
@@ -46,6 +45,6 @@ foreach (var run in runs)
 
 int KnightHp(Recording run, int tick) => run.Frames[tick].Units.Single(u => u.Id == BellTolls.Knight).Hp;
 Console.WriteLine("\nKNIGHT HP        Reactive     Premonition");
-foreach (int tick in new[] { 0, 40, 50, 55, 60, 65 })
+foreach (int tick in new[] { 0, 20, 25, 40, 50, 60 })
     Console.WriteLine($"Tick {tick,2}          {KnightHp(runs[0], tick),8}    {KnightHp(runs[1], tick),10}");
-Console.WriteLine("\nObservation ends at 3.25s. Survival is the objective of this exercise.");
+Console.WriteLine("\nObservation ends at 3.00s. Survival is the objective of this exercise.");

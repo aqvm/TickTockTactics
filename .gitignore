@@ -5,3 +5,5 @@
 TestResults/
 .godot/
 *.user
+.tools/
+Builds/

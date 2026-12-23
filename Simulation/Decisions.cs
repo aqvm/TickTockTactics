@@ -21,26 +21,27 @@ public static partial class Simulation
                 .ThenBy(u => u.Cell.Lane).ThenBy(u => u.Cell.Rank).Take(1);
         }
 
-        private void Decide()
+        private sealed record Choice(Unit Actor, int Rule, Ability Ability, Unit Target, string Reason, Prediction? Forecast);
+
+        private List<Choice> Decide()
         {
             Prediction[]? deaths = null;
-            List<Cast> decisions = [];
+            List<Choice> decisions = [];
             foreach (var actor in units)
             {
                 var current = state[actor.Id];
-                if (current.Hp == 0 || current.ReadyAt > tick || current.Pending != null) continue;
+                if (current.Hp == 0 || current.Gauge < Battle.FullGauge) continue;
                 for (int i = 0; i <= actor.Orders.Length; i++)
                 {
                     bool fallback = i == actor.Orders.Length;
                     int rule = fallback ? 0 : i + 1;
                     Order order = fallback ? new(actor.Basic) : actor.Orders[i];
-                    if (order.Ability is not { } ability)
-                    {
-                        events.Add(new(tick, EventKind.Wait, actor.Id, rule, "Wait", Reason: "Explicit wait"));
-                        break;
-                    }
+                    var ability = order.Ability;
                     if (projecting && order.When == Condition.LethalWithinSecond) continue;
 
+                    // A screened melee unit still spends its turn attacking from range.
+                    if (fallback && ability.Target == Target.Melee && !Targets(actor, Target.Melee).Any())
+                        ability = actor.ScreenedBasic!;
                     var candidates = Targets(actor, ability.Target).ToArray();
                     Prediction? prediction = null;
                     Unit? chosen;
@@ -67,22 +68,16 @@ public static partial class Simulation
                     if (chosen == null)
                     {
                         if (candidates.Length == 0) reason = "No legal target";
-                        events.Add(new(tick, fallback ? EventKind.Wait : EventKind.Skipped,
+                        events.Add(new(tick, EventKind.Skipped,
                             actor.Id, rule, ability.Name, Reason: reason));
                         continue;
                     }
 
-                    var cast = new Cast(++nextCast, actor.Id, rule, ability, chosen.Id, tick + ability.CastTicks);
-                    decisions.Add(cast);
-                    events.Add(new(tick, EventKind.Cast, actor.Id, rule, ability.Name,
-                        chosen.Id, cast.Id, cast.Due, reason, prediction));
+                    decisions.Add(new(actor, rule, ability, chosen, reason, prediction));
                     break;
                 }
             }
-
-            // No actor can observe another actor's new choice during this decision phase.
-            foreach (var c in decisions)
-                state[c.Actor] = state[c.Actor] with { Pending = c, ReadyAt = c.Due + c.Ability.RecoveryTicks };
+            return decisions;
         }
     }
 }

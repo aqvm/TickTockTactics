@@ -4,7 +4,7 @@
 
 Mathilde has been with the company since its first contract. You trained her as a Knight, spent a few fights teaching her healing, then gave her a rule to protect anyone about to die. For three encounters that rule has never fired.
 
-The bell rings. Your healer is still casting. Mathilde intercepts the blow from the adjacent cell, survives by a hair and triggers a small heal that keeps the company alive. You remember teaching her that.
+The bell rings. Your healer's next turn is too far away. Mathilde intercepts the blow from the adjacent cell, survives by a hair and triggers a small heal that keeps the company alive. You remember teaching her that.
 
 **The player authors the decisions. The characters get the glory.** The replay should let you trace that rescue all the way back to a choice you made at the guild.
 
@@ -54,22 +54,26 @@ Separate **career** (what this person knows), **loadout** (what they can use tod
 
 Start with one usable primary active per available job. Earn job points on the individual in their current primary. Spend them on named abilities, reactions or supports. Keep learned options when changing jobs. Allow free reallocation within the earning job between encounters. Never silently delete a saved build when a refund invalidates it. Flag the broken dependency and offer a repair before deployment. Test whether job-specific points encourage tedious training before adding prerequisites.
 
-**Example.** Mathilde equips Knight with Cleric secondary, Guard, Bash and Mend. She brings a Rogue's Riposte and a Chronomancer's Premonition. She can anticipate danger and start Mend early. She cannot also take Cleanse without dropping an active, borrow the Cleric innate, or add a second support that converts healing to armor. If simply learning every job becomes compulsory, examine the portable slots first.
+**Example.** Mathilde equips Knight with Cleric secondary, Guard, Bash and Mend. She brings a Rogue's Riposte and a Chronomancer's Premonition. She can anticipate danger and use Mend before the next blow. She cannot also take Cleanse without dropping an active, borrow the Cleric innate, or add a second support that converts healing to armor. If simply learning every job becomes compulsory, examine the portable slots first.
 
-**Personal identity.** Try Patient, which strengthens the next action after a deliberate Wait. Four Patient recruits could coordinate a delayed opening. Test a non-stacking bonus so waiting forever never pays. The trait is a proposal. Do not require unique traits or add conventional attributes to the prototype. Use direct quantities such as HP, action duration and effect strength until a shared attribute solves a concrete design problem.
+**Personal identity.** Try Patient, which strengthens the next learned ability after a fallback attack. The trait is a proposal. Do not require unique traits or add conventional attributes to the prototype. Use direct quantities such as HP, Speed and effect strength until a shared attribute solves a concrete design problem.
 
 **Teaching the system.** A lesson may temporarily limit usable actives, rules and available conditions. For example, introduce Mend with one rule, then allow a second rule for that same spell. Explain each restriction, keep the basic attack free and preserve the full saved loadout outside the lesson.
 
 ## Teaching judgment
 
-Each rule selects eligible targets, tests a condition and tries an action on the best qualifying target. If none qualify or the action is unavailable, continue down the list. Show why each rule failed. Break ties predictably. Provide sensible editable starting orders and let players choose to wait.
+Each rule selects eligible targets, tests a condition and tries an action on the best qualifying target. If none qualify or the action is unavailable, continue down the list. Show why each rule failed. Break ties predictably. If no rule matches, use a job-appropriate basic attack. A Cleric fires Light Bolt. A Knight swings a sword or uses Throw if screened. There is no general Hold or Wait.
+
+**Time belongs to the unit.** Each unit starts empty unless a scenario grants opening progress. Speed fills the action gauge. On reaching a full gauge, the unit chooses one action and spends a turn. Ordinary abilities resolve instantly and have no individual cooldown, windup or recovery. A future multi-stage spell could consume several turns through explicit state.
+
+**Shared ticks.** All ready units choose from the same snapshot. Faster units act first. At equal Speed, an earlier matching tactic wins, with fallback last. A seeded draw breaks any remaining tie in the prototype. Death cancels a unit's unresolved choice. A dead target costs the actor its turn without a second decision.
 
 | Priority | Target and test | Action |
 | --- | --- | --- |
 | 1 | Ally facing lethal damage in the next second | Guard that ally |
-| 2 | Reachable enemy casting a heal | Bash that caster |
+| 2 | Reachable enemy about to act | Bash that enemy |
 | 3 | Lowest-health ally below 50% | Mend that ally |
-| Fallback | Nearest reachable enemy | Basic attack, otherwise wait |
+| Fallback | Nearest reachable enemy | Use the job's basic attack |
 
 Keep ordinary conditions widely available. Special training can change what a character perceives. Premonition grants a future condition. A later Commander could identify an ally's intended target. A forecast is a conditional statement about what happens if no one acts on foresight. Acting on it can make it wrong. Preserve the original prediction in the replay.
 
@@ -81,7 +85,7 @@ Aim for interactions that change who you bring or where they stand. A support th
 
 ## Reading a fight
 
-On the formation screen, preview legal targets, protection, adjacency and the consequences of moving a unit. Show a short threat summary first. During playback, prioritize cast timing, targets and consequential reactions. Support pause, speed changes, stepping and scrubbing. Keep a selected character and their observed action history in view while moving through time.
+On the formation screen, preview legal targets, protection, adjacency and the consequences of moving a unit. Show a short threat summary first. During playback, prioritize action gauges, resolution order, targets and consequential reactions. Support pause, speed changes, stepping and scrubbing. Keep a selected character and their observed action history in view while moving through time.
 
 A player should be able to pin **Venomous Thrust**, open **Poison**, inspect the next tick's amount and timing, then follow **Cleanse** back to available answers. Show base values, modifiers, rounding and final values. Preserve the parent panels and provide keyboard navigation. Use text and icons alongside color.
 
@@ -90,7 +94,7 @@ After defeat, answer three questions. Who died first? What did their protector d
 ## Enemy discovery · proposed disclosure policy
 
 - **First meeting.** Show formation, job, visible health, encounter hazards and one plain-language cue about the threat. Test listing equipped active names up front against revealing them at first use. Keep exact enemy priorities and thresholds private in both versions.
-- **In combat.** Reveal a cast when it starts, even if interrupted. Show the target, timing, effects and all public causes of damage. Reveal a reaction or passive when it visibly triggers. Keep friendly forecasts and failed friendly conditions inspectable.
+- **In combat.** Reveal actions as they resolve. Show the target, timing, effects and all public causes of damage. Reveal a reaction or passive when it visibly triggers. Keep friendly forecasts and failed friendly conditions inspectable.
 - **Later meetings.** Mark previously witnessed abilities as observed on that enemy type. Distinguish past sightings from confirmed actions in the current encounter. Offer details on demand. Never require reading a complete dossier to spot the main threat.
 
 The player should be able to explain a death without knowing the opponent's whole plan. Which observations carry from practice into campaign play remains open.
