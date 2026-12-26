@@ -21,29 +21,35 @@ public partial class Practice : Node2D
     private int End => replay?.Frames[^1].Tick ?? 0;
     private Unit Actor(int id) => setup.Units.Single(u => u.Id == id);
     private string NameOf(int? id) => id == null ? "" : Actor(id.Value).Name;
-    private static string TimeAt(int tick) => $"{tick / 20.0:0.00}s";
+    private const double SecondsPerTick = 3.0 / Battle.TicksPerSecond;
+    private static string TimeAt(int tick) => $"{tick * SecondsPerTick:0.00}s";
 
     public override void _Ready()
     {
+        InitWorkshop();
         if (OS.GetCmdlineUserArgs().Contains("--smoke")) Smoke();
     }
 
     private void Begin()
     {
+        inspected = null;
+        logOffset = 0;
         replay = Simulation.Run(setup);
         cursor = 0;
         moving = 0;
-        selected = Cleric;
+        selected = lab ? setup.Units.First(u => u.Side == Side.Company).Id : Cleric;
         playing = true;
         glossary.Clear();
     }
 
     private void Edit()
     {
+        if (lab && replay != null) RememberOrders(replay, Tick);
         playing = false;
         replay = null;
         cursor = 0;
         selected = Cleric;
+        if (lab) { setup = plan.Build(); message = "Practice finished. Revise the plan and try again."; }
         glossary.Clear();
     }
 
@@ -56,12 +62,16 @@ public partial class Practice : Node2D
 
     private void Toggle()
     {
+        inspected = null;
+        logOffset = 0;
         if (Tick == End) cursor = 0;
         playing = !playing;
     }
 
     private void Seek(double next)
     {
+        inspected = null;
+        logOffset = 0;
         playing = false;
         cursor = Math.Clamp(next, 0, End);
     }
@@ -70,7 +80,7 @@ public partial class Practice : Node2D
     {
         if (playing)
         {
-            cursor = Math.Min(End, cursor + delta * Battle.TicksPerSecond * speed);
+            cursor = Math.Min(End, cursor + delta / SecondsPerTick * speed);
             if (Tick == End) playing = false;
         }
         mouse = GetLocalMousePosition();
@@ -85,12 +95,21 @@ public partial class Practice : Node2D
         {
             if (hit.Tip != null) Pin(hit.Tip);
         }
-        else if (hit.Activate != null) hit.Activate();
+        else if (hit.Activate != null)
+        {
+            if (lab && replay == null && glossary.Count > 0 && !pinnedCards.Any(area => area.HasPoint(point))) glossary.Clear();
+            hit.Activate();
+        }
         else glossary.Clear();
     }
 
     public override void _Input(InputEvent ev)
     {
+        if (lab && replay == null)
+        {
+            if (input.Visible) return;
+            if (ev is InputEventKey { Pressed: true, Keycode: Key.Escape }) pickPrimary = null;
+        }
         if (ev is InputEventMouseButton mb)
         {
             if (mb.Pressed && mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
@@ -113,6 +132,7 @@ public partial class Practice : Node2D
             Pin(Definitions[glossary[^1]].Next);
             return;
         }
+        if (lab && replay == null) return;
         if (replay == null)
         {
             if (key.Keycode == Key.Space && !key.Echo) Begin();
@@ -150,19 +170,23 @@ public partial class Practice : Node2D
         var area = new Rect2(x, y, w, h);
         bool hot = area.HasPoint(mouse);
         Box(area, primary ? (hot ? Ivory : Gold) : (hot ? Rim : Slate), hot || primary ? Gold : Rim);
-        DrawString(Sans, new(x, y + h / 2 + 6), label, HorizontalAlignment.Center, w, 17,
+        DrawString(Sans, new(x, y + h / 2 + 6), label, HorizontalAlignment.Center, w, Math.Clamp((int)((w - 8) * 17 / Math.Max(1, Sans.GetStringSize(label, fontSize: 17).X)), 11, 17),
             primary ? Ink : tip == null ? Ivory : Mint);
         buttons.Add((area, click, tip));
     }
 
     public override void _Draw()
     {
+        pinnedCards.Clear();
         buttons.Clear();
         DrawRect(new(0, 0, 1440, 900), Ink);
+        if (lab && replay == null) { WorkshopView(); return; }
         Text(48, 43, "T I C K   T O C K     /     T A C T I C S", 14, Gold);
-        Text(46, 98, "The Bell Tolls", 46, Ivory, true);
-        Text(440, 55, "PRACTICE    /    01", 15, Mint);
-        Text(440, 86, "Defeat both sentries. Watch the gold gauges to see who acts next.", 18, Ivory);
+        Text(46, 98, Briefing.Title, lab && sands ? 38 : 46, Ivory, true);
+        int number = lab && encounter.HasValue ? (int)encounter.Value + 1 : 1;
+        Text(440, 55, lab && encounter == null ? "TRIAL    /    RIVAL COMPANY" : $"PRACTICE    /    {number:D2}", 15, Mint);
+        Text(440, 86, Briefing.Goal, 18, Ivory);
+        if (replay == null) Button(836, 21, 277, "Character workshop", OpenLab);
         if (replay == null) Button(1154, 42, 238, "Begin battle    [Space]", Begin, true, h: 54);
         else Button(1154, 42, 238, "Revise orders    [R]", Edit, true, h: 54);
         Board();
