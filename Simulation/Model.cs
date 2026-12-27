@@ -45,7 +45,7 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
     // One fixed-point step is 1/20 Readiness. Retain overflow between turns.
     public const int FullGauge = 100 * TicksPerSecond;
     public static decimal Readiness(int gauge) => (decimal)gauge / TicksPerSecond;
-    public const string RulesVersion = "9";
+    public const string RulesVersion = "10";
     public const string RandomVersion = "splitmix32-v1";
 
     internal void Validate()
@@ -168,6 +168,7 @@ public sealed record Status(int Id, int Hp, int Gauge, bool ReactionReady, int? 
     public int TurnsTaken { get; init; }
     public bool Collecting { get; init; }
     public int Feedback { get; init; }
+    public bool SmokeSpent { get; init; }
     public bool Stealth { get; init; }
     public bool Haste { get; init; }
     public ImmutableHashSet<int> TargetedBy { get; init; } = [];

@@ -95,6 +95,14 @@ internal static class Teams
         Kit(job, "stop", "sight", new Tactic(action, BelowPercent, Threshold: threshold, Foresight: sight));
     internal static readonly Company EarlyWard = Party((1, Tank), (4, Reader("sanctuary", Cleric, 50, true)));
     internal static readonly Company EarlyMend = Party((1, Clock), (4, Reader("mend", Cleric, 50, true)));
+    internal static Build Switcher(Job school, int threshold)
+    {
+        var kit = Kit(school, "recover", "focus", new("firebolt"), new("flare", Target: LowestHealth));
+        return kit with { Orders = threshold == 5 ? [kit.Orders[1]] :
+            [kit.Orders[0] with { When = AreaCount, Threshold = threshold }, kit.Orders[1]] };
+    }
+
+    internal static readonly Company Breakpoint = Party((1, Battery), (0, Flag), (4, Switcher(Mage, 2)));
     internal static readonly Company Duo = Party((1, Sword), (4, Gun));
 
     internal static readonly Build TimeThief = Kit(Thief, "stop", "focus", new Tactic("firebolt"));

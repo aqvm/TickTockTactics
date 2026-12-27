@@ -116,8 +116,8 @@ public class MageTests
         var hits = Hits(r, Mage);
         Assert.Equal(count, hits.Length);
         Assert.All(hits, e => { Assert.Equal(lane, e.AreaStart); Assert.False(e.Chain); });
-        Assert.Equal(240, Assert.Single(hits, e => e.Focused).Amount);
-        Assert.All(hits.Where(e => !e.Focused), e => Assert.Equal(120, e.Amount));
+        Assert.Equal(160, Assert.Single(hits, e => e.Focused).Amount);
+        Assert.All(hits.Where(e => !e.Focused), e => Assert.Equal(80, e.Amount));
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public class MageTests
     {
         var r = Run(1, Mage with { FocalPoint = true, Orders = [Rupture with { Select = Selector.Left },
             Rupture with { When = Condition.AreaCount, Threshold = 2 }, Rupture with { Select = Selector.Fewest }] }, Right);
-        Assert.Equal(240, Hits(r, Mage).Single().Amount);
+        Assert.Equal(160, Hits(r, Mage).Single().Amount);
         Assert.Equal(3, Hits(r, Mage).Single().Rule);
         Assert.Equal(2, r.Events.Count(e => e.Kind == EventKind.Skipped));
     }
@@ -228,7 +228,7 @@ public class MageTests
         var rerun = Run(1, mage, Left with { Standard = focus == Left.Id ? StandardSupport.Cover : 0 },
             Middle with { Standard = focus == Middle.Id ? StandardSupport.Cover : 0 });
         Assert.Equal(focus, rerun.Events.Single(e => e.Kind == EventKind.Avoided).Target);
-        Assert.Equal(120, Hits(rerun, mage).Single().Amount);
+        Assert.Equal(80, Hits(rerun, mage).Single().Amount);
     }
 
     [Fact]
@@ -244,8 +244,8 @@ public class MageTests
         Assert.Equal(25, At(r, 20, mage).Feedback);
         Assert.Equal(0, At(r, 40, mage).Feedback);
         var hits = Hits(r, mage).Where(e => e.Tick == 40).ToArray();
-        Assert.Equal(300, hits.Single(e => e.Focused).Amount);
-        Assert.Equal(150, hits.Single(e => !e.Focused).Amount);
+        Assert.Equal(200, hits.Single(e => e.Focused).Amount);
+        Assert.Equal(100, hits.Single(e => !e.Focused).Amount);
     }
 
     [Fact]

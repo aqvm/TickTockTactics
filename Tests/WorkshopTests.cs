@@ -30,7 +30,7 @@ public class WorkshopTests
         var fight = Simulation.Run(screened.Update(hybrid).Battle());
         var hit = Assert.Single(fight.Events, e => e.Actor == 1 && e.Tick == 30 && e.Kind == EventKind.Damage && e.Target == 3);
         Assert.Equal("Aether Rupture", hit.Action);
-        Assert.Equal(150, hit.Amount);
+        Assert.Equal(100, hit.Amount);
         Assert.Equal(0, hybrid.Stats().Opening);
         var open = Simulation.Run(Start.Update(Hybrid()).Battle());
         Assert.Contains(open.Events, e => e.Actor == 1 && e.Tick == 30 && e.Action == "Strike");

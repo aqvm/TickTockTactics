@@ -34,6 +34,10 @@ var pools = new Dictionary<string, Func<IEnumerable<(string Name, Company Team, 
 {
     ["league"] = () => All.Select(k => (k.Key, k.Value, k.Key)),
     ["probes"] = () => probes.Keys.Select(name => (name, All["Cannons"], "Cannons")),
+    ["duoorders"] = Trials.DuoOrders,
+    ["lesson"] = () => Trials.Windows().Where(t => t.Name.StartsWith("Battery-Flag-Mage-", StringComparison.Ordinal)),
+    ["windows"] = Trials.Windows,
+    ["offense"] = Trials.Offense,
     ["variants"] = Trials.Variants,
     ["slots"] = Trials.Slots,
     ["subsets"] = () => Trials.Orders(true),
@@ -70,8 +74,10 @@ if (args.Length > 2 || !pools.TryGetValue(mode, out var cases) ||
     return 1;
 }
 IEnumerable<string> opponents = Enum.GetNames<Encounter>();
+if (mode == "lesson") opponents = ["Sands"];
+if (mode == "windows") opponents = ["Sands", "NinthBell"];
 if (mode is "counters" or "singles") opponents = ["Cannons"];
-if (mode is "league" or "variants" or "clocks" or "probes") opponents = opponents.Concat(All.Keys);
+if (mode is "offense" or "league" or "variants" or "clocks" or "probes") opponents = opponents.Concat(All.Keys);
 Console.WriteLine("team,enemy,seed,result,ticks,survivors,hp,actions,forfeits,wards,interruptions,forecast,rule6");
 Parallel.ForEach(cases(), new ParallelOptions { MaxDegreeOfParallelism = 4 }, pair =>
 {

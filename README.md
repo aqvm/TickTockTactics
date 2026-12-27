@@ -11,6 +11,10 @@ Open the Windows build and select **Character workshop** from the tutorial. The 
 
 Choose **Try teams** to experiment with the [six-job playtest](docs/six-job-playtest.md) builds. **Next team** and **Previous** discard trial edits. **Return** restores your original company, including unsaved changes. Trial mode never writes your company save. Trials 6 and 7 demonstrate the risk and reward of Sight. Trials 8 and 9 face the rival company **Cannons**, which you can also select after The Ninth Bell in trial mode. Return from a fight to see per-order use counts through the last tick you watched.
 
+### Try the offensive tactics puzzle
+
+In **Try teams**, go to trial 10, **Switch point**. Agnes opens with Aether Rupture against two or more targets. Fight The Shifting Sands, then change only the minimum target count. Inspect her choice at tick 84. [Balance notes and spoilers](docs/balance-review.md) cover the outcome and explain the changes since the original playtest.
+
 ### Race The Ninth Bell
 
 1. From the starting workshop, put Benedict on Chronomancer. Learn and equip Future Focus, A Stitch in Time, Time Stop and Prescience. Keep Hasten.

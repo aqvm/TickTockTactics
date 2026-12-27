@@ -183,7 +183,7 @@ The Thief starts with 850 HP and 100 Speed. A slower opening buys time in hiding
 | Basic | Dagger or Throwing Knife | Both deal 100 physical damage. Prefer melee when it can reach the chosen enemy. Crosscut can use only the dagger. |
 | Innate | Backstab | Each Hit deals 50% more damage before defenses against an enemy who has never singled this Thief out for an attack this battle. |
 | Starting active | Exploit Opening | Use the primary job's basic attack. Melee bypasses Formation and Plate Armor but spends a Formation Hit. Interpose and Sanctuary still apply. Ranged grants +5 Speed until the user's next turn. |
-| Active | Smoke Bomb | From the front, swap with a living ally directly behind you. Both gain Stealth after the swap. Health and forecast conditions check the user. |
+| Active | Smoke Bomb | Once per fighter per battle, hide both units and swap with a living ally directly behind you. Only the initiator spends a bomb. Health and forecast conditions check the user. |
 | Active | Caltrops | Deal 40 physical area damage to the enemy front rank. Each Hit lowers Speed by 5 for that unit's next three turns. Reapply to refresh. |
 | Reaction | Opportunist | When damage leaves a living enemy below 30% HP, use a legal basic attack against that enemy. Keep the reaction if the enemy is out of reach. |
 | Support | Hooded Figure | Start in Stealth if another ally is alive. This opening benefit works before a Herald's first planting and never renews. |
@@ -205,7 +205,7 @@ The Mage manipulates how non-elemental magic travels and concentrates. Elemental
 | Basic | Magic Bolt | Deal 100% Power as ranged magical damage. |
 | Innate | Arcane Mastery | Each single-target magical attack adds one Hit at 50% pre-defense damage to the nearest other enemy, even if the primary dies. |
 | Starting active | Arcane Battery | Five ranged magical attacks at 25% Power each. Stop on the original target's death. |
-| Active | Aether Rupture | Hit both ranks in two adjacent lanes for 75% Power as magical area damage. |
+| Active | Aether Rupture | Hit both ranks in two adjacent lanes for 50% Power as magical area damage. |
 | Active | Feedback | Until your next turn, each instance of positive damage adds 25% to your next offensive magical ability. |
 | Reaction | Spell Snare | Perform a legal basic attack against an enemy who moves. |
 | Support | Focal Point | Double damage to one seeded random victim of each magical area attack. A lone victim always receives the bonus. |

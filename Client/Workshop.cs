@@ -146,6 +146,7 @@ public partial class Practice
             ("Smoke", Teams.All["Smoke"]), ("One swap", Teams.OneSwap), ("Two knights", Teams.Duo),
             ("Early ward", Teams.EarlyWard), ("Early Mend", Teams.EarlyMend),
             ("Time thieves", Teams.TimeThieves), ("Fast friends", Teams.RelayRace),
+            ("Switch point", Teams.Breakpoint),
             .. Teams.All.Where(p => p.Key is not ("Council" or "Backfire" or "Smoke")).Select(p => (p.Key, p.Value))
         ];
     }
@@ -165,15 +166,18 @@ public partial class Practice
         bool heal = company == Teams.EarlyMend;
         if (ward || heal) encounter = ward ? Encounter.Bell : Encounter.Sands;
         if (company == Teams.TimeThieves || company == Teams.RelayRace) encounter = null;
-        SelectMember(ward || heal ? 1 : 0);
+        bool lesson = company == Teams.Breakpoint;
+        if (lesson) encounter = Encounter.Sands;
+        SelectMember(lesson ? 2 : ward || heal ? 1 : 0);
         message = list[sampleIndex].Name switch
         {
             "Council" => "Only Oswin attacks. Watch his Speed change when a Herald falls.",
-            "Backfire" => "Try The Shifting Sands. Test once, then move Mathilde to Front 3 and watch Benedict at 21s.",
-            "Smoke" => "Everyone brought Smoke Bomb. Try skipping to the result, then compare the next team.",
+            "Backfire" => "Try The Shifting Sands. Test once, then move Mathilde to Front 3 and compare who survives.",
+            "Smoke" => "Watch the second swap spend the last bomb in a lane. Compare the next team.",
             "One swap" => "Only the front pair brought Smoke Bomb. The rear pair brought Caltrops and Opportunist.",
             "Time thieves" => "The Knights never target anyone directly. Watch for Backstab on Aether Rupture.",
             "Fast friends" => "Two Thieves only cast Hasten. Can the Mages win the damage race?",
+            "Switch point" => "When should Agnes stop attacking the group? Try adjusting her first threshold after a fight.",
             "Ward" => "Compare Stitch first with Hasten first. Do the Knights ever leave time to start a Stitch?",
             _ when ward || heal => "Test once, then turn Sight off on Benedict’s order. Which enemy lives longer?",
             _ => "Experiment freely. Return restores your company, including unsaved changes."

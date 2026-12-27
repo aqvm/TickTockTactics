@@ -205,6 +205,7 @@ public partial class Practice
         else if (frame.Units.Any(u => u.LinkedAlly == selected)) effects.Add("Future Focus");
         if (status.Collecting) effects.Add("Gathering Feedback");
         if (status.Feedback > 0) effects.Add($"Feedback +{status.Feedback}%");
+        if (status.SmokeSpent) effects.Add("Smoke spent");
         if (status.Stealth) effects.Add("Stealth");
         if (status.Haste) effects.Add("+5 Speed");
         if (status.Slow is { } slow) effects.Add($"Caltrops −5 ×{slow.Turns}");

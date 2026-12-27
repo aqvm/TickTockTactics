@@ -6,6 +6,54 @@ using static TickTockTactics.Condition;
 
 internal static class Trials
 {
+    // Identical loadouts. Only the orders change. Always face the same 15 rivals.
+    internal static IEnumerable<(string Name, Company Team, string Baseline)> Offense()
+    {
+        var kit = Kit(Knight, "recover", "focus", new("firebolt"), new("crosscut"), new("flare"));
+        var area = kit.Orders[0];
+        var blade = kit.Orders[1];
+        var bolts = kit.Orders[2];
+        (string name, Tactic[] plan)[] plans =
+        [
+            ("AlwaysArea", [area]), ("AlwaysBattery", [bolts]), ("BladeFirst", [blade, bolts]),
+            ("Two", [area with { When = AreaCount, Threshold = 2 }, blade, bolts]),
+            ("Three", [area with { When = AreaCount, Threshold = 3 }, blade, bolts]),
+            ("Four", [area with { When = AreaCount, Threshold = 4 }, blade, bolts]),
+            ("ThreeThenBattery", [area with { When = AreaCount, Threshold = 3 }, bolts])
+        ];
+        foreach (var (name, plan) in plans)
+        {
+            var b = kit with { Orders = [.. plan] };
+            yield return (name, Party((0, b), (1, b), (2, b), (4, b)), "Cannons");
+        }
+    }
+
+    internal static IEnumerable<(string Name, Company Team, string Baseline)> DuoOrders()
+    {
+        var kit = Kit(Knight, "recover", "focus", new("firebolt"), new("flare"));
+        for (int i = 1; i <= 5; i++)
+        {
+            var b = kit with { Orders = i == 5 ? [kit.Orders[1]] :
+                [kit.Orders[0] with { When = AreaCount, Threshold = i }, kit.Orders[1]] };
+            yield return ($"Duo{i}", Party((1, Sword), (4, b)), "");
+        }
+    }
+
+    // Find encounters where changing one recruit's priority beats either fixed attack.
+    internal static IEnumerable<(string Name, Company Team, string Baseline)> Windows()
+    {
+        (string name, Build kit)[] partners =
+            [.. Partners, ("Medic", Medic), ("Flag", Flag), ("Delay", Delay), ("Ward", Ward), ("Gun", Gun)];
+        foreach (var (name, front) in partners)
+        foreach (var (other, side) in partners)
+        foreach (var school in new[] { Knight, Mage, Thief })
+        foreach (int i in new[] { 1, 2, 3, 5 })
+        {
+            var b = Switcher(school, i);
+            yield return ($"{name}-{other}-{school}-{i}", Party((1, front), (0, side), (4, b)), "");
+        }
+    }
+
     // Each challenger inherits the comparison team's opponent list.
     internal static IEnumerable<(string Name, Company Team, string Baseline)> Variants()
     {

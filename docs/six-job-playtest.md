@@ -1,5 +1,7 @@
 # Six jobs, one more try
 
+> Historical results for milestone 3, rules version 9 (commit `6e31c0b`). See [balance review](balance-review.md) for the follow-up. Some results and replay timings below have changed.
+
 **Verdict.** The best part of this prototype is seeing an apparently sensible order lose a fight, changing one thing and knowing exactly why the rematch went differently. The weakest part is discovering that the same one-line damage plan solves so many encounters. Keep the six jobs and the slot boundaries for the next iteration. Give the player more reasons to revise a successful plan.
 
 This was a design playtest using scripted Godot walkthroughs, replay snapshots, event traces and deterministic matchup sweeps. It tests the opportunities for discovery. It cannot tell us whether an unfamiliar human player notices those opportunities, enjoys the editor or wants to come back tomorrow.

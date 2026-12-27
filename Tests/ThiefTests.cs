@@ -222,4 +222,19 @@ public class ThiefTests
         Assert.Equal(cleric.Speed + 5, At(r, 0, cleric).Speed);
         Assert.False(hit.Detail.Backstab);
     }
+
+    [Fact]
+    public void TwoBombsCanReverseTheSwapButBothThievesThenAttack()
+    {
+        var front = Thief with { Orders = [Smoke, Exploit] };
+        var rear = front with { Id = Ally.Id, Cell = Ally.Cell, Speed = 99 };
+        var battle = Run(42, front, rear, Foe);
+        Assert.Equal(new[] { front.Id, rear.Id }, battle.Events.Where(e => e.Kind == EventKind.Swap).Select(e => e.Actor));
+        foreach (var thief in new[] { front, rear })
+        {
+            Assert.True(At(battle, 42, thief).SmokeSpent);
+            Assert.False(At(battle, 42, thief).Stealth);
+            Assert.Contains(battle.Events, e => e.Actor == thief.Id && e.Kind == EventKind.Chosen && e.Rule == 2);
+        }
+    }
 }

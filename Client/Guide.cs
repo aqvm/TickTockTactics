@@ -32,7 +32,7 @@ public partial class Practice
             "50% to the nearest other foe, even in Stealth.", "Arcane Battery"),
         ["Arcane Battery"] = ("Five magical attacks at 25% Power each.",
             "Stop if the target dies. Each attack can chain.", "Arcane Mastery"),
-        ["Aether Rupture"] = ("Hit a 2×2 area for 75% Power as magic damage.",
+        ["Aether Rupture"] = ("Hit a 2×2 area for 50% Power as magic damage.",
             "Includes hidden enemies. Area Hits cannot chain.", "Focal Point"),
         ["Focal Point"] = ("Double magic area damage on one random foe.",
             "A lone target always gets the bonus.", "Aether Rupture"),
@@ -53,7 +53,7 @@ public partial class Practice
         ["Opportunist"] = ("After damage leaves a foe below 30% HP,",
             "use a legal basic attack. Can spend Steel.", "Tempered Steel"),
         ["Smoke Bomb"] = ("Swap with the ally directly behind you.",
-            "You both gain Stealth after the swap.", "Stealth"),
+            "Both hide. One bomb per fighter per battle.", "Stealth"),
         ["Exploit Opening"] = ("Melee ignores Formation and Plate Armor.",
             "Ranged grants 5 Speed until your next turn.", "Dagger"),
         ["Dagger"] = ("Deal 100 physical damage in melee.",
@@ -520,7 +520,9 @@ public partial class Practice
                 await Tap(1260, 57);
                 Seek(moment);
                 await Capture(name);
-                if (name == "twoKnights") Check(replay!.Result == Outcome.CompanyWon);
+                if (name == "twoKnights") Check(replay!.Result == Outcome.OppositionWon);
+                if (name == "smokeLoop") Check(replay!.Events.Count(e => e.Kind == EventKind.Swap) == 4 &&
+                    replay.Result != Outcome.Timeout);
                 Edit();
                 if (name == "backfire")
                 {
@@ -570,6 +572,21 @@ public partial class Practice
                 Edit();
                 await Capture("step");
             }
+            await Tap(1050, 60);
+            Check(sands && Person.Id == 5 && Kit.Orders[0].Threshold == 2);
+            await Tap(1260, 57);
+            Check(replay!.Result == Outcome.OppositionWon);
+            Edit();
+            await Capture("switchPoint");
+            await Tap(1158, 426);
+            Check(Kit.Orders[0].Threshold == 3);
+            await Tap(1260, 57);
+            Check(replay!.Result == Outcome.CompanyWon);
+            Seek(84);
+            selected = 5;
+            await Capture("switchWin");
+            Edit();
+            await Capture("step");
             await Tap(710, 60);
             Check(original == null && ReferenceEquals(beforeTrial, company) && ninth && Kit.Primary == TickTockTactics.Workshop.Job.Chronomancer);
             GD.Print("PRACTICE PASS");
