@@ -5,79 +5,14 @@ using static TickTockTactics.BellTolls;
 
 public partial class Practice
 {
-    private (string Label, string Term) Explain(Instruction i) => i switch
-    {
-        Instruction.Predict => ("Would die   /   Mend", "Prescience"),
-        Instruction.MendHalf => ("Ally below 50%   /   Mend", "Mend"),
-        Instruction.MendWounded => ("Ally wounded   /   Mend", "Mend"),
-        Instruction.MendAlways => ("Always   /   Mend", "Mend"),
-        _ => ($"Enemy   /   {Actor(selected).Basic.Name}", Actor(selected).Basic.Name)
-    };
-
-    private void Change(ImmutableArray<Instruction> rules) =>
-        SetPlan(selected == Cleric ? plan with { ClericOrders = rules } : plan with { KnightOrders = rules });
-
-    private void Support()
-    {
-        var rules = plan.ClericOrders.RemoveAll(i => i == Instruction.Predict);
-        if (!plan.Premonition && rules.Length < 6) rules = rules.Insert(0, Instruction.Predict);
-        SetPlan(plan with { Premonition = !plan.Premonition, ClericOrders = rules });
-    }
-
-    private void Orders()
-    {
-        var cleric = selected == Cleric;
-        var rules = cleric ? plan.ClericOrders : plan.KnightOrders;
-        Instruction[] options = cleric
-            ? [Instruction.MendHalf, Instruction.MendWounded,
-                Instruction.MendAlways, Instruction.Attack]
-            : [Instruction.Attack];
-        if (cleric && plan.Premonition) options = [.. options, Instruction.Predict];
-
-        Text(860, 166, "COMPANY    /    ORDERS", 15, Gold);
-        Text(860, 211, NameOf(selected), 34, Ivory, true);
-        Button(1162, 169, 205, moving == 0 ? "Move unit" : "Choose a cell", () =>
-            moving = moving == 0 ? selected : 0, moving != 0, "Formation");
-        if (cleric) Button(860, 233, 507, plan.Premonition ? "Support    /    Prescience equipped" :
-            "Support    /    Equip Prescience", Support, false, "Prescience");
-        else Button(860, 233, 507, "Basic attack    /    Strike", () => Pin("Strike"), tip: "Strike");
-        Text(860, 308, "First matching order wins. Click a rule to cycle it.", 17, Muted);
-        for (int i = 0; i < rules.Length; i++)
-        {
-            int j = i, y = 327 + j * 49;
-            var (label, term) = Explain(rules[j]);
-            Button(860, y, 350, $"{j + 1}.    {label}", () =>
-            {
-                int next = (Array.IndexOf(options, rules[j]) + 1) % options.Length;
-                Change(rules.SetItem(j, options[next]));
-            }, tip: term);
-            if (j > 0) Button(1218, y, 65, "Up", () => Change(rules.RemoveAt(j).Insert(j - 1, rules[j])));
-            Button(1291, y, 76, "Drop", () => Change(rules.RemoveAt(j)));
-        }
-        if (rules.Length < 6)
-            Button(860, 327 + rules.Length * 49, 507, "+   Add order", () => Change(rules.Add(options[0])));
-        var basic = cleric ? "Light bolt" : "Strike if reachable, else forfeit";
-        Text(860, 657, $"Fallback    /    {basic}", 16, Ivory);
-        Text(860, 693, "Select an ally on the board to edit their plan.", 16, Muted);
-    }
-
     private void Footer()
     {
-        if (replay == null)
-        {
-            Text(48, 780, "Watch who acts next", 29, Gold, true);
-            Text(48, 815, "Choose when to heal. If no rule matches, your Cleric attacks and spends the turn.", 18, Ivory);
-            Text(48, 854, "Hover a keyword for details. Right-click or F1 pins it. Enter follows a link. Esc goes back.", 16, Muted);
-            Button(1184, 784, 208, "Reset plan", () => { SetPlan(PracticePlan.Initial); selected = Cleric; });
-            return;
-        }
-
         Text(52, 760, $"TICK   {Tick}     /     {TimeAt(Tick)}", 17, Gold);
         Text(1004, 760, "Drag to scrub    /    Arrow keys step one tick", 16, Muted);
         DrawRect(new(54, 784, 1332, 5), Rim);
         float x = 54 + 1332 * (float)cursor / End;
         DrawRect(new(54, 784, x - 54, 5), Gold);
-        foreach (var e in replay.Events.Where(e => e.Tick <= Tick && e.Kind is EventKind.Death or EventKind.Heal))
+        foreach (var e in replay!.Events.Where(e => e.Tick <= Tick && e.Kind is EventKind.Death or EventKind.Heal))
             DrawCircle(new(54 + 1332f * e.Tick / End, 786), 5, e.Kind == EventKind.Heal ? Mint : Red);
         DrawCircle(new(x, 786), 8, Ivory);
         buttons.Add((new(45, 769, 1350, 36), () =>
@@ -205,7 +140,6 @@ public partial class Practice
         else if (frame.Units.Any(u => u.LinkedAlly == selected)) effects.Add("Future Focus");
         if (status.Collecting) effects.Add("Gathering Feedback");
         if (status.Feedback > 0) effects.Add($"Feedback +{status.Feedback}%");
-        if (status.SmokeSpent) effects.Add("Smoke spent");
         if (status.Stealth) effects.Add("Stealth");
         if (status.Haste) effects.Add("+5 Speed");
         if (status.Slow is { } slow) effects.Add($"Caltrops −5 ×{slow.Turns}");
@@ -235,7 +169,7 @@ public partial class Practice
             Text(860, 250, $"{TimeAt(last.Tick)}    {label}", 20, Mint);
             if (friend)
             {
-                var reason = last.Rule == 0 ? "Fallback" : $"Rule {last.Rule}";
+                var reason = last.Slot == 0 ? "Follow-up" : $"Slot {last.Slot}";
                 Text(860, 280, Actor(selected).StandardBearer ? "Automatic    /    Raise or renew every turn" :
                     $"{reason}   /   {last.Reason}", 17, Ivory);
                 if (Actor(selected).StandardBearer)
@@ -247,20 +181,10 @@ public partial class Practice
                     var gains = history.Where(x => x.Kind == EventKind.ReadinessGained && x.ActionId == last.ActionId);
                     if (gains.Any()) Text(860, 338, $"Granted 5 Readiness to {string.Join(", ", gains.Select(x => NameOf(x.Target)))}", 15, Ivory);
                 }
-                int y = 305;
-                foreach (var e in history.Where(e => e.Actor == selected && e.Tick == last.Tick &&
-                    e.Kind == EventKind.Skipped))
-                {
-                    if (e.Rule == 0) continue;
-                    Text(860, y, $"#{e.Rule}  Skip {e.Action}    /    {e.Reason}", 15, Muted);
-                    y += 20;
-                }
-                if (last.Forecast is { } f) Text(860, y,
-                    f.Evidence == null ? $"Predicted death of {NameOf(f.Victim)} at {TimeAt(f.Tick)}" :
-                    $"Foresight    {NameOf(f.Victim)}   /   {f.Evidence} at {TimeAt(f.Tick)}", 16, Gold);
+                if (last.Vision != null) Text(860, 311, "Prescience    /    " + last.Vision, 15, Gold);
+                if (last.Kind == EventKind.Forfeit) Text(860, 335, $"Missed {last.Scheduled} and basic", 15, Red);
             }
-            if (!friend || history.Count(e => e.Actor == selected && e.Tick == last.Tick &&
-                         e.Kind == EventKind.Skipped) <= (last.Forecast == null ? 4 : 3)) ShowOrder(history, last);
+            ShowOrder(history, last);
         }
         else Text(860, 254, "Building Readiness", 18, Muted);
         if (friend && Actor(selected).Reaction is { } rx)

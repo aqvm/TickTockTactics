@@ -90,7 +90,7 @@ public static partial class Simulation
                             Poison(attack, target, amount);
                             break;
                         case EffectKind.Purify:
-                            Purify(attack, target, action.Rule > 0 ? actor.Orders[action.Rule - 1].When switch
+                            Purify(attack, target, !actor.Rotating && action.Rule > 0 ? actor.Orders[action.Rule - 1].When switch
                             {
                                 Condition.PoisonStacks => "Poison",
                                 Condition.Slowed => "Caltrops",

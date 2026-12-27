@@ -31,27 +31,19 @@ public partial class Practice
             bool friendly = side == Side.Company;
             var color = friendly ? Mint : Red;
             if (lane == 0) Text(54, r.Position.Y + 68, rank == Rank.Front ? "FRONT" : "BACK", 12, color);
-            bool canPlace = moving != 0 && friendly;
-            bool hot = r.HasPoint(mouse) && (u != null || canPlace);
+            bool hot = r.HasPoint(mouse) && u != null;
             Box(r, u == null ? Ink : Ink.Lerp(color, .10f),
-                hot || selected == u?.Id ? Gold : canPlace ? Mint : Rim);
+                hot || selected == u?.Id ? Gold : Rim);
             if (u == null)
             {
-                DrawCircle(r.GetCenter(), 6, canPlace ? Mint : Rim, false, 1.5f);
+                DrawCircle(r.GetCenter(), 6, Rim, false, 1.5f);
                 DrawLine(r.GetCenter() + Vector2.Left * 14, r.GetCenter() + Vector2.Right * 14, Rim);
-                if (canPlace) buttons.Add((r, () => SetPlan(plan.Place(moving, cell)), null));
                 continue;
             }
             buttons.Add((r, () =>
             {
-                if (canPlace) SetPlan(plan.Place(moving, cell));
-                else if (friendly || replay != null)
-                {
-                    inspected = null;
-                    selected = u.Id;
-                    moving = 0;
-                }
-                else Pin("Formation");
+                inspected = null;
+                selected = u.Id;
             }, null));
             var s = replay?.Frames[Tick].Units.Single(x => x.Id == u.Id);
             int maxHp = s?.MaxHp ?? u.MaxHp;
@@ -203,7 +195,7 @@ public partial class Practice
             foreach (int sign in new[] { -1, 1 })
                 DrawCircle(new(12 * sign, -12 * sign), 3, Gold);
         }
-        else if (lab && sands && id == 8)
+        else if (sands && id == 8)
         {
             DrawCircle(Vector2.Zero, 19, c, false, 4, true);
             DrawArc(Vector2.Zero, 24, 0, Mathf.Pi, 24, Gold, 2, true);
@@ -230,7 +222,7 @@ public partial class Practice
             }
             else Shape(cloth, new(-9, -8), new(4, -3), new(6, 18), new(-2, 13), new(-9, 19));
         }
-        else if (lab && barrage && id is Guard or Keeper)
+        else if (barrage && id is Guard or Keeper)
         {
             DrawArc(new(-9, 0), 21, -Mathf.Pi / 2, Mathf.Pi / 2, 30, c, 3, true);
             DrawLine(new(-9,-21), new(-9,21), c, 1);
@@ -240,7 +232,7 @@ public partial class Practice
                 Shape(Gold, new(15,y-4), new(23,y), new(15,y+4));
             }
         }
-        else if (lab && grotto && id == Keeper)
+        else if (grotto && id == Keeper)
         {
             Shape(c, new(-23, 1), new(-19, -9), new(-10, -18), new(0, -21), new(10, -18),
                 new(19, -9), new(23, 1), new(12, 5), new(-12, 5));
@@ -249,7 +241,7 @@ public partial class Practice
             DrawCircle(new(2, -12), 4, Ink);
             DrawCircle(new(12, -4), 2, Ink);
         }
-        else if (lab && grotto && id == Guard)
+        else if (grotto && id == Guard)
         {
             Shape(c, new(-20, -19), new(-7, -11), new(0, -23), new(7, -11), new(20, -19),
                 new(10, 4), new(18, 18), new(5, 12), new(0, 23), new(-5, 12), new(-18, 18), new(-10, 4));

@@ -2,6 +2,14 @@ using TickTockTactics;
 using TickTockTactics.Workshop;
 using static Teams;
 
+bool rotating = args.FirstOrDefault() == "--rotations";
+if (rotating) args = args[1..];
+if (!rotating && args.FirstOrDefault() == "beats")
+{
+    Console.Error.WriteLine("Use --rotations beats <sample count>.");
+    return 1;
+}
+
 static Battle Match(Company home, string opponent, uint seed)
 {
     if (Enum.TryParse<Encounter>(opponent, out var encounter)) return home.Battle(encounter) with { Seed = seed };
@@ -22,6 +30,7 @@ var probes = new Dictionary<string, (int Hp, int Power)>
 Battle Trial(string name, Company home, string opponent, uint seed)
 {
     var battle = Match(home, opponent, seed);
+    if (rotating) battle = battle.WithRotations();
     if (!probes.TryGetValue(name, out var stats)) return battle;
     return battle with
     {
@@ -30,8 +39,31 @@ Battle Trial(string name, Company home, string opponent, uint seed)
     };
 }
 
+static IEnumerable<(string, Company, string)> Beats()
+{
+    foreach (var name in new[] { "Opening", "Guild", "Ward", "Volley", "Citadel" })
+    {
+        var team = (name == "Opening" ? Opening : All[name]).Rotate();
+        foreach (var r in team.Members.Where(r => r.Current.Actives.Length >= 2))
+        {
+            HashSet<string> seen = [];
+            foreach (int a in Enumerable.Range(0, 4))
+            foreach (int b in Enumerable.Range(0, 4))
+            foreach (int c in Enumerable.Range(0, 4))
+            {
+                if (a == b || a == c || b == c) continue;
+                int[] order = [a, b, c, 6 - a - b - c];
+                var kit = r.Current with { Slots = [.. order.Select(i => r.Current.Slots[i])] };
+                if (seen.Add(string.Join("/", kit.Slots)))
+                    yield return ($"{name}-{r.Id}-{string.Concat(order.Select(i => i+1))}", team.Update(r with { Current = kit }), name);
+            }
+        }
+    }
+}
+
 var pools = new Dictionary<string, Func<IEnumerable<(string Name, Company Team, string Baseline)>>>
 {
+    ["beats"] = Beats,
     ["league"] = () => All.Select(k => (k.Key, k.Value, k.Key)),
     ["probes"] = () => probes.Keys.Select(name => (name, All["Cannons"], "Cannons")),
     ["duoorders"] = Trials.DuoOrders,
@@ -70,15 +102,16 @@ int samples = 4;
 if (args.Length > 2 || !pools.TryGetValue(mode, out var cases) ||
     args.Length > 0 && (!int.TryParse(args[^1], out samples) || samples <= 0))
 {
-    Console.Error.WriteLine($"Lab [{string.Join("|", pools.Keys)}] <sample count> or Lab trace <team> <opponent> <seed>");
+    Console.Error.WriteLine($"Lab [--rotations] [{string.Join("|", pools.Keys)}] <sample count> or Lab trace <team> <opponent> <seed>");
     return 1;
 }
 IEnumerable<string> opponents = Enum.GetNames<Encounter>();
+if (mode == "beats") opponents = ["Sands", "NinthBell", "Battery", "Cannons"];
 if (mode == "lesson") opponents = ["Sands"];
 if (mode == "windows") opponents = ["Sands", "NinthBell"];
 if (mode is "counters" or "singles") opponents = ["Cannons"];
 if (mode is "offense" or "league" or "variants" or "clocks" or "probes") opponents = opponents.Concat(All.Keys);
-Console.WriteLine("team,enemy,seed,result,ticks,survivors,hp,actions,forfeits,wards,interruptions,forecast,rule6");
+Console.WriteLine("team,enemy,seed,result,ticks,survivors,hp,actions,forfeits,wards,interruptions,forecast,rule6,basics,misses,reactions");
 Parallel.ForEach(cases(), new ParallelOptions { MaxDegreeOfParallelism = 4 }, pair =>
 {
     foreach (var opponent in opponents.Where(n => n != pair.Baseline))
@@ -91,9 +124,15 @@ Parallel.ForEach(cases(), new ParallelOptions { MaxDegreeOfParallelism = 4 }, pa
             var live = last.Units.Where(s => home.Contains(s.Id) && s.Hp > 0).ToArray();
             int Count(EventKind kind) => r.Events.Count(e => e.Kind == kind && home.Contains(e.Actor));
             int sixth = r.Events.Count(e => e.Kind == EventKind.Chosen && e.Rule == 6 && home.Contains(e.Actor));
+            var mine = r.Events.Where(e => home.Contains(e.Actor)).ToArray();
+            int basics = mine.Count(e => e.Kind == EventKind.Chosen && e.Rule == 0 &&
+                !r.Input.Units.Single(u => u.Id == e.Actor).StandardBearer && (e.Slot != 0 || !rotating));
+            int misses = mine.Count(e => e.Kind == EventKind.Chosen && e.Rule == 0 && e.Slot > 0 &&
+                e.Scheduled != r.Input.Units.Single(u => u.Id == e.Actor).Basic.Name);
+            int reactions = mine.Count(e => e.Kind is EventKind.Reaction or EventKind.Rally);
             Console.WriteLine($"{pair.Name},{opponent},{seed},{r.Result},{last.Tick},{live.Length},{live.Sum(s => s.Hp)}," +
                 $"{Count(EventKind.Chosen)},{Count(EventKind.Forfeit)},{Count(EventKind.Stitched)}," +
-                $"{Count(EventKind.Unraveled)},{r.ForecastCount},{sixth}");
+                $"{Count(EventKind.Unraveled)},{r.ForecastCount},{sixth},{basics},{misses},{reactions}");
         }
 });
 return 0;

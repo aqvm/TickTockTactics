@@ -55,6 +55,11 @@ internal static class Teams
         new("echo", Unhastened, Threshold: 2), new("flare", Target: NextReady));
     internal static readonly Build Ward = Kit(Chronomancer, "stop", "cover",
         new("stitch"), new("echo", Unhastened, Threshold: 1));
+    internal static Company Opening => Party(
+        (1, Kit(Knight, "interpose", "fort", new("formation"), new("slam"), new("crosscut"))),
+        (3, Seer), (4, Kit(Chronomancer, "stop", "cover", new("echo"), new("stitch"))),
+        (5, Kit(Mage, "counter", "focus", new("firebolt"), new("flare"), new("feedback"))));
+
     internal static readonly Build Delay = Kit(Chronomancer, "counter", "standard", new Tactic("flare", Target: NextReady));
     internal static readonly Build Gun = Kit(Knight, "recover", "focus", new Tactic("firebolt"));
     internal static readonly Build Clock = Kit(Knight, "recover", "standard",

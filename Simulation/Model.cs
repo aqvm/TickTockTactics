@@ -29,12 +29,18 @@ public sealed record Order(Ability Ability, Condition When = Condition.Always, i
 [Flags]
 public enum StandardSupport { None = 0, Defend = 1, Lead = 2, Cover = 4 }
 
+public enum ForecastPriority { Damage, Execution, Protection, Recovery, Delay }
+
 public sealed record Unit(int Id, string Name, Side Side, Cell Cell, int MaxHp, int Speed,
     Ability Basic, ImmutableArray<Order> Orders, bool Premonition = false, int OpeningGauge = 0, Reaction? Reaction = null,
     int PhysicalArmor = 0, bool TemperedSteel = false, bool Benediction = false, bool DivineTriage = false,
     StandardSupport Standard = StandardSupport.None, Ability? AlternateBasic = null,
     bool Backstab = false, bool Hooded = false, int Power = 100, bool ArcaneMastery = false, bool FocalPoint = false, bool TemporalStrikes = false)
 {
+    public ForecastPriority Priority { get; init; }
+    // Null slots use the job basic. The comparison mode ignores the loadout.
+    public ImmutableArray<Ability?> Loadout { get; init; } = [];
+    public bool Rotating { get; init; }
     public bool StandardBearer => !Basic.Effects.IsDefaultOrEmpty && Basic.Effects is [{ Kind: EffectKind.PlantFlag }];
     public double Interval => (double)Battle.FullGauge / Speed / Battle.TicksPerSecond;
 }
@@ -45,7 +51,7 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
     // One fixed-point step is 1/20 Readiness. Retain overflow between turns.
     public const int FullGauge = 100 * TicksPerSecond;
     public static decimal Readiness(int gauge) => (decimal)gauge / TicksPerSecond;
-    public const string RulesVersion = "10";
+    public const string RulesVersion = "11";
     public const string RandomVersion = "splitmix32-v1";
 
     internal void Validate()
@@ -64,6 +70,18 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
                 unit.Basic.Target is not (Target.Melee or Target.Ranged or Target.AllEnemies or Target.Self) || unit.Orders.Length > 6 || string.IsNullOrWhiteSpace(unit.Name))
                 throw new ArgumentException($"Invalid deployment for unit {unit.Id}.");
 
+            if (unit.Rotating)
+            {
+                if (!unit.Orders.IsEmpty || unit.Loadout.IsDefault || unit.Loadout.Length != 4 ||
+                    !unit.Loadout.Contains(null) || unit.StandardBearer)
+                    throw new ArgumentException("A rotation needs four slots including a basic.");
+                HashSet<string> seen = [];
+                foreach (var action in unit.Loadout.OfType<Ability>())
+                {
+                    if (!seen.Add(action.Name)) throw new ArgumentException("Repeated active.");
+                    ValidateAbility(action);
+                }
+            }
             if (unit.Basic.Target == Target.Self)
             {
                 if (!unit.Orders.IsEmpty || !unit.StandardBearer || unit.Basic.Attacks != 1)
@@ -147,7 +165,7 @@ public sealed record Entry(int Tick, EventKind Kind, int Actor, int Rule, string
     int? Target = null, int? ActionId = null, int? Sequence = null, string? Reason = null,
     Prediction? Forecast = null, int? Before = null, int? After = null, int? Amount = null,
     int? CausedBy = null, int? Attack = null, DamageDetail? Detail = null, HealDetail? Healing = null, int? InitiativeSpeed = null, RallyDetail? Bonus = null,
-    string? Weapon = null, int? AreaStart = null, int Feedback = 0, bool Chain = false, bool Focused = false);
+    string? Weapon = null, int? AreaStart = null, int Feedback = 0, bool Chain = false, bool Focused = false, int Slot = 0, string? Scheduled = null, string? Vision = null);
 
 public sealed record RallyDetail(int MaxHp, int Speed, decimal Multiplier);
 
@@ -164,6 +182,7 @@ public sealed record Status(int Id, int Hp, int Gauge, bool ReactionReady, int? 
     public int Frozen { get; init; }
     public int Hasten { get; init; }
     public int? LinkedAlly { get; init; }
+    public int SpentSlots { get; init; }
     public bool Preparing { get; init; }
     public int TurnsTaken { get; init; }
     public bool Collecting { get; init; }

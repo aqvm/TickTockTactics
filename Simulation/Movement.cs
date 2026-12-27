@@ -23,7 +23,7 @@ public static partial class Simulation
             if (partner != null && state[partner.Id].Frozen > 0) return;
             if (smoke)
             {
-                state[mover.Id] = state[mover.Id] with { Stealth = true, SmokeSpent = true };
+                state[mover.Id] = state[mover.Id] with { Stealth = true, SmokeSpent = !mover.Rotating };
                 state[partner!.Id] = state[partner.Id] with { Stealth = true };
             }
             state[mover.Id] = state[mover.Id] with { Cell = there };

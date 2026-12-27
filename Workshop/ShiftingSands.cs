@@ -32,7 +32,11 @@ internal static class EncounterRoster
         };
         foreach (var skill in learned.Select(Catalog.Skill))
             recruit = recruit.Train(skill) with { Current = recruit.Current.Toggle(skill) };
-        recruit = recruit with { Current = recruit.Current with { Orders = [.. orders] } };
+        recruit = recruit with { Current = recruit.Current with
+        {
+            Actives = [.. orders.Select(o => o.Action).Concat(recruit.Current.Actives).Distinct()],
+            Orders = [.. orders]
+        } };
         return recruit.Deploy() with { Side = Side.Opposition };
     }
 

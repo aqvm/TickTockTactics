@@ -4,15 +4,16 @@ using TickTockTactics.Workshop;
 
 public partial class Practice
 {
-    private bool lab;
-    // A null encounter selects the trial-only rival company.
+    private uint seed = 42;
+    private string rival = "Cannons";
     private Encounter? encounter = Encounter.Bell;
     private bool grotto => encounter == Encounter.Grotto;
     private bool barrage => encounter == Encounter.Barrage;
     private bool sands => encounter == Encounter.Sands;
     private bool ninth => encounter == Encounter.NinthBell;
-    private (string Title, string Goal, string Hint) Briefing => (lab ? encounter : Encounter.Bell) switch
+    private (string Title, string Goal, string Hint) Briefing => encounter switch
     {
+        null when rival != "Cannons" => (rival, "Defeat the rival company.", "The rival uses a fixed loadout. Try a different opening."),
         null => ("Cannons", "Four Knights with ranged magic. Can you survive the first volley?",
             "Four Knights with Aether Rupture. Try splitting your formation between the outer columns."),
         Encounter.NinthBell => ("The Ninth Bell", "Interrupt the Chronomage or break through nine shared wards.",
@@ -28,7 +29,7 @@ public partial class Practice
     };
     private bool unreadableSave;
     private bool? pickPrimary;
-    private Company company = Company.Start();
+    private Company company = Teams.Opening.Rotate();
     private int member, page, preset;
     private Job school;
     private Recruit Person => company.Members[member];
@@ -37,7 +38,7 @@ public partial class Practice
     private readonly LineEdit input = new();
     private Action<string>? submit;
     private bool testing => OS.GetCmdlineUserArgs().Contains("--smoke");
-    private string FilePath => ProjectSettings.GlobalizePath(testing ? "user://smoke.json" : "user://workshop.json");
+    private string FilePath => ProjectSettings.GlobalizePath(testing ? "user://rotation-smoke.json" : "user://rotations.json");
 
     private void InitWorkshop()
     {
@@ -74,7 +75,7 @@ public partial class Practice
     {
         try
         {
-            company = Storage.Load(FilePath);
+            company = Storage.Load(FilePath).Rotate();
             unreadableSave = false;
             SelectMember(0);
             message = "Company loaded.";
@@ -101,16 +102,9 @@ public partial class Practice
         catch (Exception e) { message = "Save failed. Check folder access."; GD.PrintErr(e.Message); }
     }
 
-    private void OpenLab()
-    {
-        glossary.Clear();
-        moving = 0;
-        lab = true;
-        school = Kit.Primary;
-    }
-
     private void SelectMember(int index)
     {
+        picked = -1;
         member = index;
         preset = 0;
         school = Kit.Primary;
@@ -123,11 +117,11 @@ public partial class Practice
         message = "";
     }
 
-    private void Revise(Build b) => UpdatePerson(Person with { Current = b });
+    private void Revise(Build b) => UpdatePerson(Person with { Current = b.Rotate() });
 
     private void Deploy()
     {
-        try { setup = encounter is { } foe ? company.Battle(foe) : Teams.Duel(company, "Cannons"); Begin(); }
+        try { setup = (encounter is { } foe ? company.Battle(foe) with { Seed = seed } : Teams.Duel(company, rival, seed)).WithRotations(); Begin(); }
         catch (InvalidOperationException e) { message = e.Message; }
     }
 
@@ -136,17 +130,14 @@ public partial class Practice
 
     // The company and its recruits are immutable. Retain even unsaved edits
     // while experimenting, with no disk controls in the sample workshop.
-    private (Company Original, Encounter? Foe, int Member, int Page)? original;
+    private (Company Original, Encounter? Foe, int Member, int Page, string Rival, uint Seed)? original;
     private int sampleIndex;
     private static class Samples
     {
         internal static readonly (string Name, Company Team)[] List =
         [
-            ("Council", Teams.All["Council"]), ("Backfire", Teams.All["Backfire"]),
-            ("Smoke", Teams.All["Smoke"]), ("One swap", Teams.OneSwap), ("Two knights", Teams.Duo),
-            ("Early ward", Teams.EarlyWard), ("Early Mend", Teams.EarlyMend),
-            ("Time thieves", Teams.TimeThieves), ("Fast friends", Teams.RelayRace),
-            ("Switch point", Teams.Breakpoint),
+            ("Timing test", Teams.All["Ward"]), ("Council", Teams.All["Council"]), ("Backfire", Teams.All["Backfire"]),
+            ("Smoke", Teams.All["Smoke"]), ("Opening", Teams.Opening),
             .. Teams.All.Where(p => p.Key is not ("Council" or "Backfire" or "Smoke")).Select(p => (p.Key, p.Value))
         ];
     }
@@ -155,33 +146,25 @@ public partial class Practice
     {
         if (original == null)
         {
-            original = (company, encounter, member, page);
+            original = (company, encounter, member, page, rival, seed);
             encounter = Encounter.NinthBell;
         }
         var list = Samples.List;
         sampleIndex = (index + list.Length) % list.Length;
-        company = list[sampleIndex].Team;
+        company = list[sampleIndex].Team.Rotate();
         page = 2;
-        bool ward = company == Teams.EarlyWard;
-        bool heal = company == Teams.EarlyMend;
-        if (ward || heal) encounter = ward ? Encounter.Bell : Encounter.Sands;
-        if (company == Teams.TimeThieves || company == Teams.RelayRace) encounter = null;
-        bool lesson = company == Teams.Breakpoint;
-        if (lesson) encounter = Encounter.Sands;
-        SelectMember(lesson ? 2 : ward || heal ? 1 : 0);
-        message = list[sampleIndex].Name switch
+        if (sampleIndex == 0)
         {
-            "Council" => "Only Oswin attacks. Watch his Speed change when a Herald falls.",
-            "Backfire" => "Try The Shifting Sands. Test once, then move Mathilde to Front 3 and compare who survives.",
-            "Smoke" => "Watch the second swap spend the last bomb in a lane. Compare the next team.",
-            "One swap" => "Only the front pair brought Smoke Bomb. The rear pair brought Caltrops and Opportunist.",
-            "Time thieves" => "The Knights never target anyone directly. Watch for Backstab on Aether Rupture.",
-            "Fast friends" => "Two Thieves only cast Hasten. Can the Mages win the damage race?",
-            "Switch point" => "When should Agnes stop attacking the group? Try adjusting her first threshold after a fight.",
-            "Ward" => "Compare Stitch first with Hasten first. Do the Knights ever leave time to start a Stitch?",
-            _ when ward || heal => "Test once, then turn Sight off on Benedict’s order. Which enemy lives longer?",
-            _ => "Experiment freely. Return restores your company, including unsaved changes."
-        };
+            encounter = null;
+            rival = "Cannons";
+            seed = 43;
+            SelectMember(1);
+            Revise(Kit.Swap(0, 1).Swap(1, 3));
+            message = "Can you beat Cannons by changing only Benedict’s rotation? Test once, then move Stitch earlier.";
+            return;
+        }
+        SelectMember(0);
+        message = "Trial changes are temporary. Return restores your company.";
     }
 
     private void RestoreCompany()
@@ -190,6 +173,8 @@ public partial class Practice
         original = null;
         company = saved.Original;
         encounter = saved.Foe;
+        rival = saved.Rival;
+        seed = saved.Seed;
         page = saved.Page;
         SelectMember(saved.Member);
     }
@@ -201,7 +186,7 @@ public partial class Practice
         {
             Text(44, 94, "Character workshop", 43, Ivory, true);
             Button(480, 38, 154, "Try teams", () => Sample(0));
-            Button(645, 38, 152, "Bell tutorial", () => { lab = false; selected = BellTolls.Cleric; });
+            Button(645, 38, 152, "How to play", () => Pin("Rotation"));
             Button(809, 38, 142, "Reload", LoadCompany);
             Button(963, 38, 182, "Save company", SaveCompany);
         }
@@ -231,28 +216,36 @@ public partial class Practice
             buttons.Add((area, () => SelectMember(index), null));
         }
 
-        Summary();
-        string[] pages = ["Career", "Abilities", Kit.IsHerald ? "Standard" : "Tactics", "Formation"];
+        if (page != 2) Summary();
+        else Text(48, 274, "F O U R   B E A T S     /     " + Person.Name, 18, Gold);
+        string[] pages = ["Career", "Abilities", "Rotation", "Formation"];
         for (int i = 0; i < pages.Length; i++)
         {
             int index = i;
-            Button(466 + i * 234, 246, 224, pages[i], () => { page = index; message = ""; }, page == i);
+            Button(466 + i * 234, 246, 224, pages[i], () => { picked = -1; page = index; message = ""; }, page == i);
         }
-        Box(new(466, 301, 926, 483), Panel, Rim);
+        Box(page == 2 ? new(48, 301, 1344, 483) : new(466, 301, 926, 483), Panel, Rim);
         switch (page)
         {
             case 0: Career(); break;
             case 1: Abilities(); break;
-            case 2: if (Kit.IsHerald) StandardPanel(); else Tactics(); break;
+            case 2: RotationPanel(); break;
             case 3: Formation(); break;
         }
         string? issue = Person.Issues().FirstOrDefault();
-        Text(48, 829, message != "" ? message : issue ?? Briefing.Hint,
-            18, message != "" ? Gold : issue == null ? Muted : Red);
+        var note = message != "" ? message : issue ?? Briefing.Hint;
+        int noteSize = Math.Clamp((int)(850 * 16 / Math.Max(1, Sans.GetStringSize(note, fontSize: 16).X)), 11, 16);
+        Text(48, 829, note, noteSize, message != "" ? Gold : issue == null ? Muted : Red);
+        Button(914, 813, 150, $"Seed   {seed}   >", () => seed = seed >= 65 ? 42 : seed + 1);
         Button(1075, 813, 317, $"Encounter   /   {Briefing.Title}   >", () =>
         {
-            encounter = encounter is not { } foe ? Encounter.Bell :
-                original != null && ninth ? null : Next(foe, Enum.GetValues<Encounter>());
+            if (ninth) { encounter = null; rival = "Cannons"; }
+            else if (encounter is { } foe) encounter = Next(foe, Enum.GetValues<Encounter>());
+            else
+            {
+                rival = Next(rival, Teams.All.Keys.ToArray());
+                if (rival == "Cannons") encounter = Encounter.Bell;
+            }
             message = "";
         });
         Text(48, 864, original != null ? "Trial edits last until you change teams or return. Your company save stays untouched." : "Save company writes the entire workshop to disk. Reload replaces unsaved changes.", 15, Muted);
@@ -285,8 +278,8 @@ public partial class Practice
         {
             var removed = Removed(next);
             Revise(next);
-            if (next.IsHerald) message = "Herald replaces actives, orders and the secondary job. Saved builds are unchanged.";
-            else if (removed.Length > 0) message = $"Unequipped {string.Join(", ", removed)}. Review your orders in Tactics.";
+            if (next.IsHerald) message = "Herald replaces actives, rotations and the secondary job. Saved builds are unchanged.";
+            else if (removed.Length > 0) message = $"Unequipped {string.Join(", ", removed)}. Review your rotation.";
             pickPrimary = null;
         }
         foreach (var job in Catalog.Jobs)
@@ -310,7 +303,7 @@ public partial class Practice
                 ChangeJobs(next);
                 school = job.Id;
             }, job.Id == (primary ? Kit.Primary : Kit.Secondary));
-            Text(638, y + 26, next.IsHerald ? $"{job.Health} HP   /   {job.Speed} Speed   /   Clears orders and secondary" : primary ? $"{job.Health} HP    /    {job.Speed} Speed    /    {(job.Alternate != null ? "Dagger + Throwing Knife" : $"{job.Basic.Name} ({job.Basic.Target})")}" :
+            Text(638, y + 26, next.IsHerald ? $"{job.Health} HP   /   {job.Speed} Speed   /   Clears rotations and secondary" : primary ? $"{job.Health} HP    /    {job.Speed} Speed    /    {(job.Alternate != null ? "Dagger + Throwing Knife" : $"{job.Basic.Name} ({job.Basic.Target})")}" :
                 string.Join("   ·   ", Catalog.Skills.Where(s => s.School == job.Id && s.Slot == Slot.Active)
                     .Select(s => s.Label)), 16, Ivory);
         }
@@ -342,7 +335,7 @@ public partial class Practice
         else
         {
             Text(70, 481, $"ACTIVE   {Kit.Actives.Length} / 3", 14, Gold);
-            var activeNames = string.Join("  ·  ", Kit.Actives.Select(id => Catalog.Skill(id).Label));
+            var activeNames = string.Join("  ·  ", Kit.Slots.OfType<string>().Select(id => Catalog.Skill(id).Label));
             Text(70, 513, activeNames, Math.Clamp((int)(346 * 17 / Math.Max(1, Sans.GetStringSize(activeNames, fontSize: 17).X)), 11, 17), Ivory);
             Text(70, 553, $"Support     /    {SlotName(Kit.Supports.FirstOrDefault())}", 17, Ivory);
         }
@@ -362,7 +355,7 @@ public partial class Practice
         {
             if (names.Length > 0) { Revise(Person.Presets[names[preset]]); school = Kit.Primary; }
         });
-        Text(70, 758, "Builds include slots and orders.", 15, Muted);
+        Text(70, 758, "Builds include the full rotation.", 15, Muted);
     }
 
     private void Career()
@@ -391,7 +384,7 @@ public partial class Practice
         {
             Text(922, 610, "No secondary job", 18, Muted);
             Text(496, 670, "Standard Bearer   /   Three support slots and one reaction from any job.", 18, Mint);
-            Text(496, 710, "Plant the Flag! replaces attacks and orders. See Standard for details.", 18, Ivory);
+            Text(496, 710, "Plant the Flag! replaces attacks and rotations. It renews every turn.", 18, Ivory);
             Text(496, 751, "Changing jobs keeps the first support. Save this build to restore all three.", 16, Muted);
             return;
         }
@@ -404,7 +397,7 @@ public partial class Practice
         if (job.Innate.Armor > 0) buttons.Add((new(790, 645, 565, 33), () => Pin("Plate Armor"), "Plate Armor"));
         Text(496, 670, $"Base   {job.Health} HP    /    {job.Speed} Speed       Innate   {Bonus(job.Innate)}", 18, Mint);
         Text(496, 710, job.Alternate != null ? "Fallback   Dagger in melee or Throwing Knife at range   /   100 physical damage" : $"Fallback   {job.Basic.Name}   /   {job.Basic.Target}   /   {job.Power} {job.Basic.Effects[0].Type} damage", 18, Ivory);
-        Text(496, 751, "Changing schools removes incompatible actives. Review flagged orders before deploying.", 16, Muted);
+        Text(496, 751, "Changing schools removes incompatible actives. Basics fill any open slots.", 16, Muted);
     }
 
     private static string Bonus(Modifier m) => m.Temporal ? "Temporal Strikes  /  −5 Readiness per damaging Hit" : m.Mastery ? "Arcane Mastery  /  Chain magic at 50%" : m.Backstab ? "Backstab  +50% against unaware enemies" : m.Benediction ? "Benediction  +10 Readiness on ally heal" : m.Armor > 0 ? $"Plate Armor  −{m.Armor} per physical Hit" : m.Speed > 0 ? $"+{m.Speed} Speed" :

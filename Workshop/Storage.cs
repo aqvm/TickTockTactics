@@ -116,6 +116,9 @@ public static class Storage
             _ = Catalog.Trait(r.Aptitude.Trait);
             foreach (var b in r.Presets.Values.Append(r.Current))
             {
+                if (!b.Slots.IsDefault && (b.Slots.Length != 4 || !b.Slots.Contains(null) ||
+                    !b.Slots.OfType<string>().Order().SequenceEqual(b.Actives.Order())))
+                    throw new InvalidDataException("Invalid rotation.");
                 if (b.Actives.Length > 3 || b.Orders.Length > 6 ||
                     b.Actives.Any(id => Catalog.Skill(id).Slot != Slot.Active) ||
                     b.Orders.Any(t => Catalog.Skill(t.Action).Slot != Slot.Active) ||

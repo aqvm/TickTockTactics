@@ -18,7 +18,7 @@ public static partial class Simulation
         private int nextAction, tick, forecasts;
         private readonly int[] stitches = new int[2];
         private bool Available(Unit u) => Alive(u) && state[u.Id].Frozen == 0;
-        private bool Silent(Unit u) => observer != null && u.Orders.Any(o => o.Predictive);
+        private bool Silent(Unit u) => observer != null && (u.Rotating && u.Premonition || u.Orders.Any(o => o.Predictive));
         private bool CanReact(Unit u) => Available(u) && !Silent(u) && state[u.Id].ReactionReady;
 
         public Timeline(Battle input)
@@ -148,7 +148,15 @@ public static partial class Simulation
                 if (actor == observer && observerSkipped) { horizon = true; return; }
                 bool silent = Silent(actor);
                 if (actor == observer) observerSkipped = true;
-                var choice = silent ? null : Decide(actor, turns, i);
+                var play = actor == observer && forced != null ? forced :
+                    !silent && actor.Rotating ? PickSlot(actor, turns, i) : null;
+                if (play != null)
+                {
+                    silent = false;
+                    int mask = current.SpentSlots | play.Bit;
+                    current = current with { SpentSlots = mask == 15 ? 0 : mask };
+                }
+                var choice = play != null ? play.Cast : silent ? null : Decide(actor, turns, i);
                 BeginTurn(actor, current with { Gauge = current.Gauge - Battle.FullGauge,
                     ReactionReady = actor.Reaction != null, CoverSpent = false });
                 if (current.Preparing && choice?.Ability.Effects.Any(e => e.Kind == EffectKind.Stitch) != true)
@@ -157,13 +165,15 @@ public static partial class Simulation
                 if (choice == null)
                 {
                     events.Add(new(tick, EventKind.Forfeit, actor.Id, 0, actor.Basic.Name,
-                        Sequence: i + 1, Reason: "No legal target", InitiativeSpeed: turns[i].Speed));
+                        Sequence: i + 1, Reason: "No legal target", InitiativeSpeed: turns[i].Speed,
+                        Slot: play?.Number ?? 0, Scheduled: play?.Scheduled, Vision: play?.Vision));
                     continue;
                 }
 
                 var entry = new Entry(tick, EventKind.Chosen, actor.Id, choice.Rule, choice.Ability.Name,
                     choice.Target.Id, ++nextAction, i + 1, choice.Reason + (turns[i].Tied ? " (seeded tie)" : ""), choice.Forecast,
-                    InitiativeSpeed: turns[i].Speed, Weapon: choice.Weapon, AreaStart: choice.AreaStart);
+                    InitiativeSpeed: turns[i].Speed, Weapon: choice.Weapon, AreaStart: choice.AreaStart,
+                    Slot: play?.Number ?? 0, Scheduled: play?.Scheduled, Vision: play?.Vision);
                 Apply(entry, actor, choice.Target, choice.Ability);
                 if (Alive(actor) && Active(actor, StandardSupport.Lead)) Lead(entry, actor);
                 Observe();

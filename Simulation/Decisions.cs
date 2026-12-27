@@ -41,7 +41,7 @@ public static partial class Simulation
 
         private IEnumerable<Unit> Legal(Unit actor, Ability ability)
         {
-            if (state[actor.Id].SmokeSpent && ability.Effects.Any(e => e.Kind == EffectKind.SwapAndHide)) return [];
+            if (!actor.Rotating && state[actor.Id].SmokeSpent && ability.Effects.Any(e => e.Kind == EffectKind.SwapAndHide)) return [];
             if (ability.Effects.Any(e => e.Kind == EffectKind.Stitch) && stitches[(int)actor.Side] > 0) return [];
             if (ability.Effects.Any(e => e.Kind == EffectKind.Hasten) && !Companions(actor).Any()) return [];
             var legal = Targets(actor, ability.Target);

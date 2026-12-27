@@ -5,15 +5,13 @@ using static TickTockTactics.BellTolls;
 
 public partial class Practice : Node2D
 {
-    private PracticePlan plan = PracticePlan.Initial;
-    private Battle setup = PracticePlan.Initial.Build();
+    private Battle setup = null!; // Set by Deploy before playback.
     private Recording? replay;
     private double cursor;
     private int Tick => (int)cursor;
     private bool playing, dragging;
     private float speed = 1;
     private int selected = Cleric;
-    private int moving;
     private readonly List<(Rect2 Area, Action Activate, string? Tip)> buttons = [];
     private readonly List<string> glossary = [];
     private string? hover;
@@ -27,6 +25,8 @@ public partial class Practice : Node2D
     public override void _Ready()
     {
         InitWorkshop();
+        school = Kit.Primary;
+        page = 2;
         if (OS.GetCmdlineUserArgs().Contains("--smoke")) Smoke();
     }
 
@@ -36,28 +36,21 @@ public partial class Practice : Node2D
         logOffset = 0;
         replay = Simulation.Run(setup);
         cursor = 0;
-        moving = 0;
-        selected = lab ? setup.Units.First(u => u.Side == Side.Company).Id : Cleric;
+        picked = pressed = -1;
+        selected = setup.Units.First(u => u.Side == Side.Company).Id;
         playing = true;
         glossary.Clear();
     }
 
     private void Edit()
     {
-        if (lab && replay != null) RememberOrders(replay, Tick);
+        showHistory = false;
         playing = false;
         replay = null;
         cursor = 0;
         selected = Cleric;
-        if (lab) { setup = plan.Build(); message = "Practice finished. Revise the plan and try again."; }
+        message = "Practice finished. Reorder your slots and try again.";
         glossary.Clear();
-    }
-
-    private void SetPlan(PracticePlan next)
-    {
-        plan = next;
-        setup = plan.Build();
-        moving = 0;
     }
 
     private void Toggle()
@@ -97,7 +90,7 @@ public partial class Practice : Node2D
         }
         else if (hit.Activate != null)
         {
-            if (lab && replay == null && glossary.Count > 0 && !pinnedCards.Any(area => area.HasPoint(point))) glossary.Clear();
+            if (replay == null && glossary.Count > 0 && !pinnedCards.Any(area => area.HasPoint(point))) glossary.Clear();
             hit.Activate();
         }
         else glossary.Clear();
@@ -105,13 +98,14 @@ public partial class Practice : Node2D
 
     public override void _Input(InputEvent ev)
     {
-        if (lab && replay == null)
+        if (replay == null)
         {
             if (input.Visible) return;
             if (ev is InputEventKey { Pressed: true, Keycode: Key.Escape }) pickPrimary = null;
         }
         if (ev is InputEventMouseButton mb)
         {
+            if (mb.ButtonIndex == MouseButton.Left && HandleSlot(mb)) return;
             if (mb.Pressed && mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
             {
                 mouse = mb.Position;
@@ -123,7 +117,7 @@ public partial class Practice : Node2D
         if (key.Keycode == Key.Escape)
         {
             if (glossary.Count > 0) glossary.RemoveAt(glossary.Count - 1);
-            else moving = 0;
+            else picked = pressed = -1;
             return;
         }
         if (key.Keycode == Key.F1) Pin(hover ?? "Formation");
@@ -132,12 +126,8 @@ public partial class Practice : Node2D
             Pin(Definitions[glossary[^1]].Next);
             return;
         }
-        if (lab && replay == null) return;
-        if (replay == null)
-        {
-            if (key.Keycode == Key.Space && !key.Echo) Begin();
-            return;
-        }
+        if (replay == null) return;
+        if (key.Keycode == Key.T && !key.Echo) showHistory = !showHistory;
         switch (key.Keycode)
         {
             case Key.Space when !key.Echo: Toggle(); break;
@@ -180,18 +170,21 @@ public partial class Practice : Node2D
         pinnedCards.Clear();
         buttons.Clear();
         DrawRect(new(0, 0, 1440, 900), Ink);
-        if (lab && replay == null) { WorkshopView(); return; }
+        if (replay == null) { WorkshopView(); return; }
         Text(48, 43, "T I C K   T O C K     /     T A C T I C S", 14, Gold);
-        Text(46, 98, Briefing.Title, lab && sands ? 38 : 46, Ivory, true);
-        int number = lab && encounter.HasValue ? (int)encounter.Value + 1 : 1;
-        Text(440, 55, lab && encounter == null ? "TRIAL    /    RIVAL COMPANY" : $"PRACTICE    /    {number:D2}", 15, Mint);
+        Text(46, 98, Briefing.Title, sands ? 38 : 46, Ivory, true);
+        int number = encounter.HasValue ? (int)encounter.Value + 1 : 1;
+        Text(440, 55, encounter == null ? "TRIAL    /    RIVAL COMPANY" : $"PRACTICE    /    {number:D2}", 15, Mint);
         Text(440, 86, Briefing.Goal, 18, Ivory);
-        if (replay == null) Button(836, 21, 277, "Character workshop", OpenLab);
-        if (replay == null) Button(1154, 42, 238, "Begin battle    [Space]", Begin, true, h: 54);
-        else Button(1154, 42, 238, "Revise orders    [R]", Edit, true, h: 54);
-        Board();
-        Box(new(836, 130, 556, 592), Panel, Rim);
-        if (replay == null) Orders(); else Inspect();
+        Button(950, 15, 190, showHistory ? "Board    [T]" : "Timeline    [T]", () => showHistory = !showHistory);
+        Button(1154, 42, 238, "Edit rotation    [R]", Edit, true, h: 54);
+        if (showHistory) HistoryPanel();
+        else
+        {
+            Board();
+            Box(new(836, 130, 556, 592), Panel, Rim);
+            Inspect();
+        }
         Footer();
         hover = buttons.LastOrDefault(b => b.Area.HasPoint(mouse)).Tip;
         if (glossary.Count > 0 || hover != null) Tooltip();

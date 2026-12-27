@@ -25,6 +25,26 @@ public sealed record Tactic(string Action, Condition When = Condition.Always,
 public sealed record Build(Job Primary, Job? Secondary, ImmutableArray<string> Actives,
     string? Reaction, ImmutableArray<string> Supports, ImmutableArray<Tactic> Orders)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<string?> Slots { get; init; }
+
+    // Keep equipped skills in their existing positions. Fill vacancies in equip order.
+    public Build Rotate()
+    {
+        var slots = Slots.IsDefault ? new string?[4] : Slots.ToArray();
+        for (int i = 0; i < slots.Length; i++)
+            if (slots[i] is string id && !Actives.Contains(id)) slots[i] = null;
+        foreach (var id in Actives)
+            if (!slots.Contains(id)) slots[Array.IndexOf(slots, null)] = id;
+        return this with { Slots = [.. slots], Orders = [] };
+    }
+
+    public Build Swap(int from, int to)
+    {
+        var b = Rotate();
+        return b with { Slots = b.Slots.SetItem(from, b.Slots[to]).SetItem(to, b.Slots[from]) };
+    }
+
     [JsonIgnore] public bool IsHerald => Primary == Job.Herald;
     [JsonIgnore] public int SupportLimit => IsHerald ? 3 : 1;
     public static Build Start(Job job) => job == Job.Herald
@@ -52,7 +72,7 @@ public sealed record Build(Job Primary, Job? Secondary, ImmutableArray<string> A
         var next = this with { Primary = job, Secondary = job == other || other == Job.Herald ? null : other,
             Supports = [.. Supports.Take(1)] };
         var kept = Actives.Where(id => next.Allows(Catalog.Skill(id))).ToList();
-        if (!kept.Any(id => Catalog.Skill(id).School == job)) kept.Insert(0, Catalog.Starter(job).Id);
+        if ((Slots.IsDefault || job != Primary && kept.Count < 3) && !kept.Any(id => Catalog.Skill(id).School == job)) kept.Insert(0, Catalog.Starter(job).Id);
         return next with { Actives = [.. kept.Take(3)] };
     }
 
@@ -101,7 +121,9 @@ public sealed record Recruit(int Id, string Name, Aptitude Aptitude, ImmutableDi
         if (b.Secondary == b.Primary) yield return "Choose two different jobs.";
         if (b.Actives.Length > 3 || b.Actives.Distinct().Count() != b.Actives.Length)
             yield return "Equip up to three distinct actives.";
-        if (!b.IsHerald && !b.Actives.Any(id => Catalog.Skill(id).School == b.Primary))
+        if (!b.Slots.IsDefault && (b.Slots.Length != 4 || !b.Slots.Contains(null) || !b.Slots.OfType<string>().Order().SequenceEqual(b.Actives.Order())))
+            yield return "Rotation and equipped abilities must agree.";
+        if (b.Slots.IsDefault && !b.IsHerald && !b.Actives.Any(id => Catalog.Skill(id).School == b.Primary))
             yield return $"Equip a {b.Primary} active.";
         foreach (var s in b.Actives.Select(Catalog.Skill))
         {
@@ -158,7 +180,19 @@ public sealed record Recruit(int Id, string Name, Aptitude Aptitude, ImmutableDi
             stats.Forecast, stats.Opening, Current.Reaction == null ? null : Catalog.Skill(Current.Reaction).Reaction,
             stats.Armor, stats.Steel, stats.Benediction, stats.Triage, stats.Standard, profile.Alternate, profile.Innate.Backstab,
             Current.Supports.Any(id => Catalog.Skill(id).Support!.Hooded), stats.Power, profile.Innate.Mastery,
-            Current.Supports.Any(id => Catalog.Skill(id).Support!.Focus), profile.Innate.Temporal);
+            Current.Supports.Any(id => Catalog.Skill(id).Support!.Focus), profile.Innate.Temporal)
+        {
+            Rotating = !Current.Slots.IsDefault && !Current.IsHerald,
+            Priority = Current.Primary switch
+            {
+                Job.Knight => ForecastPriority.Protection,
+                Job.Cleric => ForecastPriority.Recovery,
+                Job.Thief => ForecastPriority.Execution,
+                Job.Chronomancer => ForecastPriority.Delay,
+                _ => ForecastPriority.Damage
+            },
+            Loadout = [.. Current.Rotate().Slots.Select(id => id == null ? null : Catalog.Skill(id).Resolve(profile))]
+        };
     }
 }
 
@@ -179,6 +213,12 @@ public sealed record Company(ImmutableArray<Recruit> Members)
             New(6, "Oswin", Job.Mage, null)
         ]);
     }
+
+    public Company Rotate() => new([.. Members.Select(r => r with
+    {
+        Current = r.Current.Rotate(),
+        Presets = r.Presets.ToImmutableDictionary(p => p.Key, p => p.Value.Rotate())
+    })]);
 
     public Company Update(Recruit r) => this with { Members = Members.SetItem(
         Members.IndexOf(Members.Single(m => m.Id == r.Id)), r) };

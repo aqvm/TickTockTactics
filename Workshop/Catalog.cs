@@ -116,7 +116,7 @@ public static class Catalog
             Description: "Basic attack. Pierce defenses or gain 5 Speed."),
         new("smoke", "Smoke Bomb", Job.Thief, 1, Slot.Active,
             new("Smoke Bomb", Target.Behind, [new(EffectKind.SwapAndHide)]),
-            Description: "Once per battle. Swap with the ally behind you. Both hide."),
+            Description: "Swap with the ally behind you. Both hide."),
         new("caltrops", "Caltrops", Job.Thief, 1, Slot.Active,
             new("Caltrops", Target.FrontEnemies, [new(EffectKind.Damage, 40, SlowTurns: 3)]),
             Description: "Enemy front row. 40 damage, −5 Speed for 3 turns."),
@@ -134,12 +134,12 @@ public static class Catalog
             Description: "Halve damage to you and one ally until your turn."),
         new("stitch", "A Stitch in Time", Job.Chronomancer, 1, Slot.Active,
             new("A Stitch in Time", Target.Self, [new(EffectKind.Stitch)]),
-            Description: "Two uninterrupted casts prevent 9 damage instances."),
+            Description: "Adds a second turn. Finish unharmed for 9 wards."),
         new("stop", "Time Stop", Job.Chronomancer, 1, Slot.Reaction,
             Reaction: new("Time Stop", Trigger.LethalMagic),
             Description: "Freeze another ally to avert a lethal magical Hit."),
         new("sight", "Prescience", Job.Chronomancer, 1, Slot.Support, Support: new(Forecast: true),
-            Description: "Test conditions through the start of your next turn."),
+            Description: "Choose among remaining slots by job priority."),
     ];
 
     public static Profession Profile(Job job) => Jobs.Single(j => j.Id == job);
