@@ -16,13 +16,17 @@ public static partial class Simulation
         private readonly List<Entry> events = [];
         private uint random;
         private int nextAction, tick, forecasts;
-        private readonly bool projecting;
+        private readonly int[] stitches = new int[2];
+        private bool Available(Unit u) => Alive(u) && state[u.Id].Frozen == 0;
+        private bool Silent(Unit u) => observer != null && (u.Rotating && u.Premonition || u.Orders.Any(o => o.Predictive));
+        private bool CanReact(Unit u) => Available(u) && !Silent(u) && state[u.Id].ReactionReady;
 
         public Timeline(Battle input)
         {
             battle = input;
             units = [.. input.Units.OrderBy(u => u.Id)];
-            state = units.ToDictionary(u => u.Id, u => new Status(u.Id, u.MaxHp, u.OpeningGauge));
+            state = units.ToDictionary(u => u.Id, u => new Status(u.Id, u.MaxHp, u.OpeningGauge, u.Reaction != null) { MaxHp = u.MaxHp, Cell = u.Cell,
+                Stealth = u.Hooded && units.Any(a => a.Side == u.Side && a.Id != u.Id) });
             random = input.Seed;
         }
 
@@ -34,7 +38,7 @@ public static partial class Simulation
             tick = live.tick;
             nextAction = live.nextAction;
             random = live.random;
-            projecting = true;
+            stitches = (int[])live.stitches.Clone();
         }
 
         private bool Alive(Unit u) => state[u.Id].Hp > 0;
@@ -54,7 +58,7 @@ public static partial class Simulation
             while (true)
             {
                 TakeTurns();
-                frames.Add(new(tick, [.. units.Select(u => state[u.Id])]));
+                frames.Add(new(tick, [.. units.Select(u => state[u.Id] with { Speed = Speed(u) })], stitches[0], stitches[1]));
                 if (Finished() is { } done)
                     return new(battle, done, [.. frames], [.. events], random, forecasts);
                 Advance();
@@ -67,24 +71,14 @@ public static partial class Simulation
             foreach (var u in units.Where(Alive))
             {
                 var s = state[u.Id];
-                state[u.Id] = s with { Gauge = s.Gauge + u.Speed };
+                if (s.Frozen > 0)
+                {
+                    state[u.Id] = s with { Frozen = s.Frozen - 1 };
+                    if (s.Frozen == 1) events.Add(new(tick, EventKind.Thawed, u.Id, 0, "Stasis", u.Id));
+                    continue;
+                }
+                state[u.Id] = s with { Gauge = s.Gauge + Speed(u) };
             }
-        }
-
-        // Fork after gauge gain but before choices. Include this tick and the exact horizon.
-        private Prediction[] Project()
-        {
-            if (projecting) throw new InvalidOperationException("Nested forecast.");
-            forecasts++;
-            var fork = new Timeline(this);
-            while (true)
-            {
-                fork.TakeTurns();
-                if (fork.tick == tick + Battle.TicksPerSecond || fork.Finished() != null) break;
-                fork.Advance();
-            }
-            return [.. fork.events.Where(e => e.Kind == EventKind.Death)
-                .Select(e => new Prediction(e.Tick, e.Actor, e.Target!.Value, e.Action))];
         }
 
         private uint Next(uint count)
@@ -100,58 +94,89 @@ public static partial class Simulation
             }
         }
 
+        private readonly record struct Turn(Unit Actor, bool Tied, int Speed);
+
         private void TakeTurns()
         {
-            var choices = Decide();
-            if (choices.Count == 0) return;
-            // A draw is needed only inside a true tie. Shuffle from canonical actor ID order.
-            int sequence = 0;
-            foreach (var group in choices.GroupBy(c => (c.Actor.Speed, Priority: c.Rule == 0 ? int.MaxValue : c.Rule))
-                         .OrderByDescending(g => g.Key.Speed).ThenBy(g => g.Key.Priority))
-            {
-                var tied = group.ToArray();
-                for (int i = tied.Length - 1; i > 0; i--)
-                {
-                    int j = (int)Next((uint)i + 1);
-                    (tied[i], tied[j]) = (tied[j], tied[i]);
-                }
-                foreach (var choice in tied) Resolve(choice, ++sequence, tied.Length > 1);
-            }
+            Observe();
+            var turns = Initiative(units.Where(u => Available(u) && state[u.Id].Gauge >= Battle.FullGauge));
+            // Freeze eligibility before any mid-tick Benediction grants.
+            TickAilments();
+            ResolveTurns(turns, 0);
         }
 
-        private void Resolve(Choice c, int sequence, bool draw)
+        private Turn[] Initiative(IEnumerable<Unit> eligible)
         {
-            var actor = state[c.Actor.Id];
-            var target = state[c.Target.Id];
-            var entry = new Entry(tick, EventKind.Chosen, actor.Id, c.Rule, c.Ability.Name,
-                target.Id, ++nextAction, sequence, c.Reason + (draw ? " (seeded tie)" : ""), c.Forecast);
-            events.Add(entry);
-            if (actor.Hp == 0)
+            var ready = eligible.Select(u => new Turn(u, false, Speed(u))).OrderByDescending(t => t.Speed).ToArray();
+            var turns = new Turn[ready.Length];
+            for (int start = 0, end; start < ready.Length; start = end)
             {
-                events.Add(entry with { Kind = EventKind.Cancelled, Reason = "Actor died", CausedBy = actor.KilledBy });
-                return;
+                end = start + 1;
+                while (end < ready.Length && ready[end].Speed == ready[start].Speed) end++;
+                for (int i = end - 1; i > start; i--)
+                {
+                    int j = start + (int)Next((uint)(i - start + 1));
+                    (ready[i], ready[j]) = (ready[j], ready[i]);
+                }
+                for (int i = start; i < end; i++) turns[i] = ready[i] with { Tied = end > start + 1 };
             }
-            // Carry fractional progress, never bank a turn or retarget after simultaneous choices.
-            state[actor.Id] = actor with { Gauge = actor.Gauge - Battle.FullGauge };
-            if (target.Hp == 0)
+            return turns;
+        }
+
+        private void ResolveTurns(Turn[] turns, int start)
+        {
+            for (int i = start; i < turns.Length; i++)
             {
-                events.Add(entry with { Kind = EventKind.Cancelled, Reason = "Target died", CausedBy = target.KilledBy });
-                return;
-            }
-            foreach (var effect in c.Ability.Effects)
-            {
-                var before = state[target.Id];
-                int amount = effect.Amount;
-                if (effect.BonusRoll > 0) amount += (int)Next((uint)effect.BonusRoll + 1);
-                bool heal = effect.Kind == EffectKind.Heal;
-                int hp = heal ? (int)Math.Min(c.Target.MaxHp, (long)before.Hp + amount) : Math.Max(0, before.Hp - amount);
-                state[target.Id] = before with { Hp = hp, KilledBy = hp == 0 ? entry.ActionId : null };
-                var impact = entry with { Kind = heal ? EventKind.Heal : EventKind.Damage,
-                    Before = before.Hp, After = hp, Amount = amount, Forecast = null };
-                events.Add(impact);
-                if (hp != 0) continue;
-                events.Add(impact with { Kind = EventKind.Death });
-                break;
+                if (horizon || observer != null && !Alive(observer)) return;
+                var actor = turns[i].Actor;
+                var current = state[actor.Id];
+                if (current.Hp == 0)
+                {
+                    events.Add(new(tick, EventKind.Cancelled, actor.Id, 0, "Turn",
+                        Sequence: i + 1, Reason: "Actor died", CausedBy: current.KilledBy));
+                    continue;
+                }
+                if (!units.Any(u => Alive(u) && u.Side != actor.Side)) return;
+                // A faster actor can displace this turn with Shield Bash.
+                if (current.Frozen > 0) continue;
+                if (current.Gauge < Battle.FullGauge)
+                {
+                    events.Add(new(tick, EventKind.Delayed, actor.Id, 0, "Turn",
+                        Sequence: i + 1, Reason: "Readiness below 100"));
+                    continue;
+                }
+                if (actor == observer && observerSkipped) { horizon = true; return; }
+                bool silent = Silent(actor);
+                if (actor == observer) observerSkipped = true;
+                var play = actor == observer && forced != null ? forced :
+                    !silent && actor.Rotating ? PickSlot(actor, turns, i) : null;
+                if (play != null)
+                {
+                    silent = false;
+                    int mask = current.SpentSlots | play.Bit;
+                    current = current with { SpentSlots = mask == 15 ? 0 : mask };
+                }
+                var choice = play != null ? play.Cast : silent ? null : Decide(actor, turns, i);
+                BeginTurn(actor, current with { Gauge = current.Gauge - Battle.FullGauge,
+                    ReactionReady = actor.Reaction != null, CoverSpent = false });
+                if (current.Preparing && choice?.Ability.Effects.Any(e => e.Kind == EffectKind.Stitch) != true)
+                    Unravel(actor);
+                if (silent) { Observe(); continue; }
+                if (choice == null)
+                {
+                    events.Add(new(tick, EventKind.Forfeit, actor.Id, 0, actor.Basic.Name,
+                        Sequence: i + 1, Reason: "No legal target", InitiativeSpeed: turns[i].Speed,
+                        Slot: play?.Number ?? 0, Scheduled: play?.Scheduled, Vision: play?.Vision));
+                    continue;
+                }
+
+                var entry = new Entry(tick, EventKind.Chosen, actor.Id, choice.Rule, choice.Ability.Name,
+                    choice.Target.Id, ++nextAction, i + 1, choice.Reason + (turns[i].Tied ? " (seeded tie)" : ""), choice.Forecast,
+                    InitiativeSpeed: turns[i].Speed, Weapon: choice.Weapon, AreaStart: choice.AreaStart,
+                    Slot: play?.Number ?? 0, Scheduled: play?.Scheduled, Vision: play?.Vision);
+                Apply(entry, actor, choice.Target, choice.Ability);
+                if (Alive(actor) && Active(actor, StandardSupport.Lead)) Lead(entry, actor);
+                Observe();
             }
         }
     }

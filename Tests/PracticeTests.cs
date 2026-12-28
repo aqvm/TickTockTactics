@@ -20,7 +20,7 @@ public class PracticeTests
         var quick = Simulation.Run(fast.Build());
         Assert.Equal(Outcome.CompanyWon, quick.Result);
         Assert.Equal(0, quick.ForecastCount);
-        Assert.Contains(quick.Events, e => e.Tick == 40 && e.Action == "Mend" && e.After == 90);
+        Assert.Contains(quick.Events, e => e.Tick == 40 && e.Action == "Mend" && e.After == 900);
     }
 
     [Fact]

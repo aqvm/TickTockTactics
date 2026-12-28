@@ -2,4 +2,6 @@
   <Project Path="Simulation/Simulation.csproj" />
   <Project Path="Demo/Demo.csproj" />
   <Project Path="Tests/Tests.csproj" />
+  <Project Path="Workshop/Workshop.csproj" />
+  <Project Path="Lab/Lab.csproj" />
 </Solution>

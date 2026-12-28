@@ -20,7 +20,7 @@ foreach (var run in runs)
 {
     var names = run.Input.Units.ToDictionary(u => u.Id, u => u.Name);
     Console.WriteLine(run == runs[0] ? "\n01   Reactive   /   Mend below 50%" :
-        "\n02   Premonition   /   Mend on predicted death, then below 50%");
+        "\n02   Prescience   /   Mend on predicted death, then below 50%");
     Console.WriteLine("Tick   Time    Actor        Rule   Action");
     foreach (var e in run.Events)
     {
@@ -32,6 +32,8 @@ foreach (var run in runs)
         string detail = e.Kind switch
         {
             EventKind.Chosen => $"#{e.Sequence}  {label}   {e.Reason}",
+            EventKind.Reaction => $"{label}   {e.Reason}",
+            EventKind.Forfeit => $"Turn forfeited. {e.Reason}",
             EventKind.Cancelled => $"{label} fizzles. {e.Reason}",
             EventKind.Skipped => $"Skip {label}. {e.Reason}",
             EventKind.Death => $"{names[e.Target!.Value]} dies",
@@ -44,7 +46,7 @@ foreach (var run in runs)
 }
 
 int KnightHp(Recording run, int tick) => run.Frames[tick].Units.Single(u => u.Id == BellTolls.Knight).Hp;
-Console.WriteLine("\nKNIGHT HP        Reactive     Premonition");
+Console.WriteLine("\nKNIGHT HP        Reactive     Prescience");
 foreach (int tick in new[] { 0, 20, 25, 40, 50, 60 })
     Console.WriteLine($"Tick {tick,2}          {KnightHp(runs[0], tick),8}    {KnightHp(runs[1], tick),10}");
 Console.WriteLine("\nObservation ends at 3.00s. Survival is the objective of this exercise.");

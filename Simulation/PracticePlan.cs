@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace TickTockTactics;
 
-public enum Instruction { MendHalf, MendWounded, Predict, Attack, MendAlways, Finish }
+public enum Instruction { MendHalf, MendWounded, Predict, Attack, MendAlways }
 
 public sealed record PracticePlan(Cell KnightCell, Cell ClericCell, bool Premonition,
     ImmutableArray<Instruction> KnightOrders, ImmutableArray<Instruction> ClericOrders)
@@ -35,7 +35,6 @@ public sealed record PracticePlan(Cell KnightCell, Cell ClericCell, bool Premoni
         [.. rules.Select(i => i switch
         {
             Instruction.Attack => new Order(knight ? BellTolls.Strike : BellTolls.Bolt),
-            Instruction.Finish when knight => new Order(BellTolls.Throw, Condition.BelowPercent, 10),
             Instruction.Predict when !knight && Premonition => new Order(BellTolls.Mend, Condition.LethalWithinSecond),
             Instruction.MendHalf when !knight => new Order(BellTolls.Mend, Condition.BelowPercent, 50),
             Instruction.MendWounded when !knight => new Order(BellTolls.Mend, Condition.BelowPercent, 100),
