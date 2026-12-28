@@ -1,15 +1,15 @@
 # Four beats in the workshop
 
-The question is whether choosing **when** each skill comes up keeps the interesting preparation decisions while making it easier to change a build. This is a parallel practice client based on `3457b07`. The tactics client remains available on `balance/offensive-tactics`. The earlier design documents describe the original rules.
+Four-slot rotations are now the primary design. The experiment started at `3457b07`, which preserves the original tactics client. The controls and puzzle below reflect rules 13. The decision log and league measurements record the original comparison.
 
 ## Try this first
 
-Choose **Try teams**. Leave the timing test on seed 43. Fight Cannons. Press **T** to see observed turns, scrub around the second volley and watch Benedict. Press **R** and try to win by swapping just two cards. Drag or click two slots. Hover a beat for the exact time, action, speed and resolution order. Click it to select the recruit in preparation or seek in playback. **Return** restores your company, encounter and seed. Trial edits disappear on switching teams or returning.
+Choose **Try teams**. Leave the timing test on seed 45. Fight Cannons. Press **T** to see observed turns, scrub around the second volley and watch Benedict. Press **R** and try to win by swapping just two cards. Drag or click two slots. Hover a beat for the exact time, action, speed and resolution order. Click it to select the recruit in preparation or seek in playback. **Return** restores your company, encounter and seed. Trial edits disappear on switching teams or returning.
 
 <details>
 <summary>Solution and evidence</summary>
 
-Swap slots 1 and 4. With Hasten first, Benedict starts Stitch at tick 134 and damage unravels it at 150. The last recruit falls at 329. With Stitch first, the second cast completes at tick 67, before the burst at tick 90. Two allies survive to win at tick 375. Across seeds 42–65 the first order lost all 24, the second won 20. Seed 42 still loses with that swap. Seed 43 was deliberately selected so one edit can teach the mechanic.
+Swap slots 1 and 4. With Hasten first, Benedict starts Stitch at tick 134 and damage unravels it at 150. The last recruit falls at 359. With Stitch first, the second cast completes at tick 67. All four survive to win at tick 424. Across seeds 42–65 the first order lost all 24, the second won 22. Seed 45 demonstrates the one-swap solution. Since rules 12 the trial has given Oswin Mercy in place of Opportunist. The original Ward team stays unchanged for comparisons.
 
 </details>
 
@@ -54,7 +54,9 @@ Living friends includes self. Total HP rewards damage prevented and healing toge
 15. **Keep the comparison reproducible.** Separate Windows directory, separate `user://rotations.json` and smoke save, no automatic import. The client uses rotations. The headless lab retains tactics as the default comparator. Rival recruits use rotations too. Workshop-built encounter enemies use first appearance in their authored orders followed by remaining equipped skills. Bespoke monsters and the Sands Dancer keep their encounter scripts. This preserves the special encounter mechanics.
 16. **Compare existing builds without optimizing them first.** Use equipped order for the old team templates. Separately vary one recruit at a time to measure what rearrangement alone buys. Include the strongest rivals because basic encounters are often too easy to distinguish plans.
 
-## What changed in play
+## What changed in play under rules 11
+
+These are the original rotation experiment results. See the [reaction balance pass](reaction-budget.md) for the later changes.
 
 Both runs used 16 companies, each against the other 15 in both home/away orientations across the full pool, plus five authored encounters. Each matchup used seeds 42–65. That is 5,760 league fights and 1,920 encounter fights per ruleset. Counts below are for the home side except timeouts and duration.
 
@@ -87,8 +89,8 @@ dotnet build Lab -c Release -m:1
 dotnet Lab/bin/Release/net10.0/Lab.dll league 24
 dotnet Lab/bin/Release/net10.0/Lab.dll --rotations league 24
 dotnet Lab/bin/Release/net10.0/Lab.dll --rotations beats 24
-dotnet Lab/bin/Release/net10.0/Lab.dll --rotations trace Ward-2-2341 Cannons 43
-dotnet Lab/bin/Release/net10.0/Lab.dll --rotations trace Ward-2-1342 Cannons 43
+dotnet Lab/bin/Release/net10.0/Lab.dll --rotations trace Late Cannons 45
+dotnet Lab/bin/Release/net10.0/Lab.dll --rotations trace Early Cannons 45
 ```
 
 See [build instructions](../README.md#build-the-practice-client) for Godot. The exported smoke walkthrough checks both outcomes in the timing trial, input, persistence, all encounters and all rivals.

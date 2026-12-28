@@ -95,6 +95,10 @@ internal static class Teams
         ["Council"] = Party((0, Flag), (1, Flag), (2, Flag), (4, Gun))
     };
 
+    // Keep the teaching puzzle independent from the Ward league benchmark.
+    internal static Company Timing => Party((1, Tank), (4, Ward), (0, Sword),
+        (2, Sword with { Reaction = "recover" }));
+
     internal static readonly Company OneSwap = Party((0, Juggler), (2, Juggler), (3, Knives), (5, Knives));
     internal static Build Reader(string action, Job job, int threshold, bool sight) =>
         Kit(job, "stop", "sight", new Tactic(action, BelowPercent, Threshold: threshold, Foresight: sight));

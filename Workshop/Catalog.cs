@@ -46,7 +46,7 @@ public static class Catalog
         new(Job.Knight, 1500, 67, 200, Basic("Strike"), new(Armor: 50)),
         new(Job.Cleric, 1050, 75, 100, Basic("Light bolt", Target.Ranged, DamageType.Magical), new(Benediction: true)),
         new(Job.Herald, 950, 80, 100, new("Plant the Flag!", Target.Self, [new(EffectKind.PlantFlag)]), new()),
-        new(Job.Mage, 800, 70, 160, Basic("Magic Bolt", Target.Ranged, DamageType.Magical), new(Mastery: true)),
+        new(Job.Mage, 800, 70, 150, Basic("Magic Bolt", Target.Ranged, DamageType.Magical), new(Mastery: true)),
         new(Job.Thief, 850, 100, 100, Basic("Dagger"), new(Backstab: true), Basic("Throwing Knife", Target.Ranged)),
         new(Job.Chronomancer, 900, 60, 80, Basic("Temporal Pulse", Target.Ranged, DamageType.Magical), new(Temporal: true))
     ];
@@ -81,8 +81,8 @@ public static class Catalog
             Description: "Cap the next Hit at 25% of max HP."),
         // Preserve the former Recover slot in workshop saves.
         new("recover", "Mercy", Job.Cleric, 1, Slot.Reaction,
-            Reaction: new("Mercy", Trigger.AllyInDanger, new(EffectKind.Heal, 150)),
-            Description: "Heal 150 if damage leaves an ally below 25%."),
+            Reaction: new("Mercy", Trigger.AllyInDanger, new(EffectKind.Heal, 75)),
+            Description: "Heal 75 if damage leaves an ally below 25%."),
         new("triage", "Divine Triage", Job.Cleric, 1, Slot.Support,
             Support: new(Triage: true), Description: "+50% healing on recipients below half HP."),
         new("standard", "Defend the Standard!", Job.Herald, 0, Slot.Support,
@@ -122,7 +122,7 @@ public static class Catalog
             Description: "Enemy front row. 40 damage, −5 Speed for 3 turns."),
         new("counter", "Opportunist", Job.Thief, 1, Slot.Reaction,
             Reaction: new("Opportunist", Trigger.Opportunity),
-            Description: "Attack an enemy left alive below 30% HP."),
+            Description: "Foe falls below 30% HP → basic at 25% strength."),
         new("hood", "Hooded Figure", Job.Thief, 1, Slot.Support, Support: new(Hooded: true),
             Description: "Start in Stealth while you have an ally."),
         // Retain the prototype Echo and Premonition slots for saved builds.

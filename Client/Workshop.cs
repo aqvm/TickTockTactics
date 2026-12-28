@@ -136,7 +136,7 @@ public partial class Practice
     {
         internal static readonly (string Name, Company Team)[] List =
         [
-            ("Timing test", Teams.All["Ward"]), ("Council", Teams.All["Council"]), ("Backfire", Teams.All["Backfire"]),
+            ("Timing test", Teams.Timing), ("Council", Teams.All["Council"]), ("Backfire", Teams.All["Backfire"]),
             ("Smoke", Teams.All["Smoke"]), ("Opening", Teams.Opening),
             .. Teams.All.Where(p => p.Key is not ("Council" or "Backfire" or "Smoke")).Select(p => (p.Key, p.Value))
         ];
@@ -157,7 +157,7 @@ public partial class Practice
         {
             encounter = null;
             rival = "Cannons";
-            seed = 43;
+            seed = 45;
             SelectMember(1);
             Revise(Kit.Swap(0, 1).Swap(1, 3));
             message = "Can you beat Cannons by changing only Benedict’s rotation? Test once, then move Stitch earlier.";

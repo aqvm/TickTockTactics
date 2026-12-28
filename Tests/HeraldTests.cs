@@ -201,8 +201,8 @@ public class HeraldTests
         var healer = Banner with { Reaction = Skill("recover").Reaction, DivineTriage = true };
         var early = Run(20, Ally, healer, Foe(100, 900));
         var late = Run(34, Ally, healer, Foe(60, 900));
-        Assert.Equal(250, At(early, 20, Ally).Hp);
-        Assert.Equal(325, At(late, 34, Ally).Hp);
+        Assert.Equal(175, At(early, 20, Ally).Hp);
+        Assert.Equal(213, At(late, 34, Ally).Hp);
     }
 
     [Fact]

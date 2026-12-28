@@ -4,13 +4,13 @@ public static partial class Simulation
 {
     private sealed partial class Timeline
     {
-        private void ReactWithBasic(Entry cause, Unit reactor, Unit target, string reason)
+        private void ReactWithBasic(Entry cause, Unit reactor, Unit target, string reason, int? effectiveness = null)
         {
             if (BasicAgainst(reactor, target) is not { } basic) return;
             SpendReaction(reactor);
             Apply(new(tick, EventKind.Reaction, reactor.Id, 0, reactor.Reaction!.Name, target.Id,
                 ++nextAction, cause.Sequence, reason, CausedBy: cause.ActionId,
-                Weapon: basic.Name), reactor, target, basic);
+                Weapon: basic.Name), reactor, target, effectiveness is int percent ? basic with { Effectiveness = percent } : basic);
         }
 
         // On a voluntary exchange only the initiator provokes. A hostile push

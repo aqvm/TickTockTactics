@@ -5,9 +5,9 @@ A single-player tactical autobattler about teaching a persistent company of merc
 - [Game design document](docs/game-design.md) covers the player experience, settled decisions and proposed character rules.
 - [First playable](docs/first-playable.md) covers the architecture, encounter plan and playtest criteria.
 
-## Four-beat rotation experiment
+## Four-beat rotations
 
-This branch opens directly in the workshop. The [experiment notes](docs/rotation-experiment.md) cover controls, design decisions, the timing puzzle and results. The original tactics client and walkthrough remain on `balance/offensive-tactics` at `3457b07`. Earlier milestone documents describe that design.
+Four-slot rotations are the primary design. The client opens directly in the workshop. See the [reaction budget](docs/reaction-budget.md) for the Opportunist, Mage and Mercy changes. The [experiment notes](docs/rotation-experiment.md) cover controls, design decisions, the timing puzzle and results. The original tactics client and walkthrough remain in the history at `3457b07`. Earlier milestone documents describe that design.
 
 Run `Builds/Rotations/TickTockTactics.exe` with the pack and data directory beside it. Local builds are ignored by Git. Choose **Try teams** to play the timing challenge. For your own recruits, use **Career**, **Abilities**, **Rotation** and **Formation**, then **Test formation**. Drag or click two slots to swap. Press **T** for observed turns and **R** to revise. Save company writes to `user://rotations.json` separately from the tactics client.
 

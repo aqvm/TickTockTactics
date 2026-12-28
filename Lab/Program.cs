@@ -2,11 +2,20 @@ using TickTockTactics;
 using TickTockTactics.Workshop;
 using static Teams;
 
+if (args is [var study, var start, var count] && study is "battery" or "opportunist" &&
+    uint.TryParse(start, out var firstSeed) && int.TryParse(count, out var samplesPerRival) &&
+    samplesPerRival > 0 && (long)firstSeed + samplesPerRival - 1 <= uint.MaxValue)
+{
+    if (study == "battery") BatteryStudy.Run(firstSeed, samplesPerRival);
+    else BatteryStudy.OtherTeams(firstSeed, samplesPerRival);
+    return 0;
+}
+
 bool rotating = args.FirstOrDefault() == "--rotations";
 if (rotating) args = args[1..];
-if (!rotating && args.FirstOrDefault() == "beats")
+if (!rotating && args.FirstOrDefault() is "beats" or "timing")
 {
-    Console.Error.WriteLine("Use --rotations beats <sample count>.");
+    Console.Error.WriteLine("Use --rotations with beats or timing and a sample count.");
     return 1;
 }
 
@@ -61,9 +70,19 @@ static IEnumerable<(string, Company, string)> Beats()
     }
 }
 
+static IEnumerable<(string, Company, string)> TimingOrders()
+{
+    var team = Timing.Rotate();
+    var caster = team.Members[1];
+    var late = caster.Current.Swap(0, 1).Swap(1, 3);
+    yield return ("Late", team.Update(caster with { Current = late }), "");
+    yield return ("Early", team.Update(caster with { Current = late.Swap(0, 3) }), "");
+}
+
 var pools = new Dictionary<string, Func<IEnumerable<(string Name, Company Team, string Baseline)>>>
 {
     ["beats"] = Beats,
+    ["timing"] = TimingOrders,
     ["league"] = () => All.Select(k => (k.Key, k.Value, k.Key)),
     ["probes"] = () => probes.Keys.Select(name => (name, All["Cannons"], "Cannons")),
     ["duoorders"] = Trials.DuoOrders,
@@ -102,10 +121,12 @@ int samples = 4;
 if (args.Length > 2 || !pools.TryGetValue(mode, out var cases) ||
     args.Length > 0 && (!int.TryParse(args[^1], out samples) || samples <= 0))
 {
+    Console.Error.WriteLine("Lab battery|opportunist <first seed> <sample count>");
     Console.Error.WriteLine($"Lab [--rotations] [{string.Join("|", pools.Keys)}] <sample count> or Lab trace <team> <opponent> <seed>");
     return 1;
 }
 IEnumerable<string> opponents = Enum.GetNames<Encounter>();
+if (mode == "timing") opponents = ["Cannons"];
 if (mode == "beats") opponents = ["Sands", "NinthBell", "Battery", "Cannons"];
 if (mode == "lesson") opponents = ["Sands"];
 if (mode == "windows") opponents = ["Sands", "NinthBell"];

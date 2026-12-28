@@ -92,7 +92,8 @@ public static partial class Simulation
             return ties.Count == 1 ? ties[0] : ties[(int)Next((uint)ties.Count)];
         }
 
-        private void ResolveWave(List<Incoming> wave, Unit actor, Effect effect, List<Unit> fallen, List<Unit> hurt)
+        private void ResolveWave(List<Incoming> wave, Unit actor, Effect effect, List<Unit> fallen,
+            List<(Unit Patient, bool Crossed)> hurt)
         {
             if (wave.Count == 0) return;
             int protectedMask = Protect(wave, wave[0].Victim.Side);
@@ -145,7 +146,12 @@ public static partial class Simulation
                 else if (dealt > 0)
                 {
                     GatherFeedback(impact, recipient);
-                    hurt.Add(recipient);
+                    // A redirected share and a direct hit may affect the same unit.
+                    // Remember the actual crossing before any other reactions run.
+                    bool crossed = 10L * s.Hp >= 3L * s.MaxHp && 10L * hp < 3L * s.MaxHp;
+                    int index = hurt.FindIndex(h => h.Patient.Id == recipient.Id);
+                    if (index < 0) hurt.Add((recipient, crossed));
+                    else if (crossed) hurt[index] = (recipient, true);
                 }
             }
         }

@@ -33,7 +33,7 @@ public class MageTests
         foreach (var skill in Skills.Where(s => s.School == Job.Mage && s.Cost > 0))
             r = r.Train(skill) with { Current = r.Current.Toggle(skill) };
         var mage = r.Deploy();
-        Assert.Equal((800, 160, 70, 0), (mage.MaxHp, mage.Power, mage.Speed, mage.OpeningGauge));
+        Assert.Equal((800, 150, 70, 0), (mage.MaxHp, mage.Power, mage.Speed, mage.OpeningGauge));
         Assert.Equal(0, r.Remaining(Job.Mage));
         Assert.True(mage.ArcaneMastery && mage.FocalPoint);
         Assert.Equal(Snare, mage.Reaction);
@@ -52,8 +52,8 @@ public class MageTests
         Assert.Equal(10, hits.Length);
         Assert.All(hits.Chunk(2), pair =>
         {
-            Assert.Equal((Left.Id, 40), (pair[0].Target!.Value, pair[0].Amount!.Value));
-            Assert.Equal((Middle.Id, 20), (pair[1].Target!.Value, pair[1].Amount!.Value));
+            Assert.Equal((Left.Id, 38), (pair[0].Target!.Value, pair[0].Amount!.Value));
+            Assert.Equal((Middle.Id, 19), (pair[1].Target!.Value, pair[1].Amount!.Value));
             Assert.True(pair[1].Chain);
             Assert.Equal(pair[0].Attack, pair[1].Attack);
         });
@@ -67,7 +67,7 @@ public class MageTests
         var r = Run(1, Mage with { Orders = [Battery] }, Left with { MaxHp = 10 },
             Middle with { Hooded = true, Standard = StandardSupport.Cover }, Right);
         Assert.Equal(2, Hits(r, Mage).Length);
-        Assert.Equal(1980, At(r, 0, Middle).Hp);
+        Assert.Equal(1981, At(r, 0, Middle).Hp);
         Assert.True(At(r, 0, Middle).Stealth);
         Assert.False(At(r, 0, Middle).CoverSpent);
     }
@@ -78,7 +78,7 @@ public class MageTests
         var ward = new Order(Skill("sanctuary").Action!, Select: Selector.Self);
         var r = Run(1, Mage, Left with { MaxHp = 200, OpeningGauge = Ready, Speed = 101, Orders = [ward] },
             Middle with { PhysicalArmor = 90 });
-        Assert.Equal(new int?[] { 50, 80 }, Hits(r, Mage).Select(e => e.Amount));
+        Assert.Equal(new int?[] { 50, 75 }, Hits(r, Mage).Select(e => e.Amount));
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public class MageTests
         var hits = Hits(r, Mage);
         Assert.Equal(count, hits.Length);
         Assert.All(hits, e => { Assert.Equal(lane, e.AreaStart); Assert.False(e.Chain); });
-        Assert.Equal(160, Assert.Single(hits, e => e.Focused).Amount);
-        Assert.All(hits.Where(e => !e.Focused), e => Assert.Equal(80, e.Amount));
+        Assert.Equal(150, Assert.Single(hits, e => e.Focused).Amount);
+        Assert.All(hits.Where(e => !e.Focused), e => Assert.Equal(75, e.Amount));
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public class MageTests
     {
         var r = Run(1, Mage with { FocalPoint = true, Orders = [Rupture with { Select = Selector.Left },
             Rupture with { When = Condition.AreaCount, Threshold = 2 }, Rupture with { Select = Selector.Fewest }] }, Right);
-        Assert.Equal(160, Hits(r, Mage).Single().Amount);
+        Assert.Equal(150, Hits(r, Mage).Single().Amount);
         Assert.Equal(3, Hits(r, Mage).Single().Rule);
         Assert.Equal(2, r.Events.Count(e => e.Kind == EventKind.Skipped));
     }
@@ -154,7 +154,7 @@ public class MageTests
         Assert.Equal(50, At(r, 20, mage).Feedback);
         Assert.Equal(0, At(r, 40, mage).Feedback);
         Assert.Equal(10, Hits(r, mage).Length);
-        Assert.All(Hits(r, mage), e => Assert.Equal(e.Chain ? 30 : 60, e.Amount));
+        Assert.All(Hits(r, mage), e => Assert.Equal(e.Chain ? 28 : 56, e.Amount));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class MageTests
         var r = Run(1, mage, wind, Left with { OpeningGauge = Ready, Speed = 60 }, Middle);
         Assert.Equal(Rank.Back, At(r, 0, Left).Cell.Rank);
         Assert.Equal(0, At(r, 0, mage).Feedback);
-        Assert.Equal(new int?[] { 200, 100 }, Hits(r, mage).Select(e => e.Amount));
+        Assert.Equal(new int?[] { 188, 94 }, Hits(r, mage).Select(e => e.Amount));
         Assert.All(Hits(r, mage), e => Assert.Equal("Spell Snare", e.Action));
         Assert.Single(r.Events, e => e.Kind == EventKind.Reaction);
     }
@@ -228,7 +228,7 @@ public class MageTests
         var rerun = Run(1, mage, Left with { Standard = focus == Left.Id ? StandardSupport.Cover : 0 },
             Middle with { Standard = focus == Middle.Id ? StandardSupport.Cover : 0 });
         Assert.Equal(focus, rerun.Events.Single(e => e.Kind == EventKind.Avoided).Target);
-        Assert.Equal(80, Hits(rerun, mage).Single().Amount);
+        Assert.Equal(75, Hits(rerun, mage).Single().Amount);
     }
 
     [Fact]
@@ -244,8 +244,8 @@ public class MageTests
         Assert.Equal(25, At(r, 20, mage).Feedback);
         Assert.Equal(0, At(r, 40, mage).Feedback);
         var hits = Hits(r, mage).Where(e => e.Tick == 40).ToArray();
-        Assert.Equal(200, hits.Single(e => e.Focused).Amount);
-        Assert.Equal(100, hits.Single(e => !e.Focused).Amount);
+        Assert.Equal(188, hits.Single(e => e.Focused).Amount);
+        Assert.Equal(94, hits.Single(e => !e.Focused).Amount);
     }
 
     [Fact]

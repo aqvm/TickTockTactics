@@ -56,7 +56,7 @@ public static partial class Simulation
 
         // Mercy and Opportunist share one initiative draw. A preceding responder can
         // heal, kill or reveal a target, or spend another responder's reaction.
-        private void ThresholdReactions(Entry cause, Unit patient)
+        private void ThresholdReactions(Entry cause, Unit patient, bool crossed)
         {
             bool Eligible(Unit u)
             {
@@ -65,7 +65,7 @@ public static partial class Simulation
                 return u.Reaction?.On switch
                 {
                     Trigger.AllyInDanger => u.Id != patient.Id && u.Side == patient.Side && 4L * s.Hp < s.MaxHp,
-                    Trigger.Opportunity => u.Side != patient.Side && 10L * s.Hp < 3L * s.MaxHp &&
+                    Trigger.Opportunity => crossed && u.Side != patient.Side && 10L * s.Hp < 3L * s.MaxHp &&
                         BasicAgainst(u, patient) != null,
                     _ => false
                 };
@@ -79,7 +79,7 @@ public static partial class Simulation
                     React(cause, u, patient, Trigger.AllyInDanger);
                     continue;
                 }
-                ReactWithBasic(cause, u, patient, "Enemy below 30%");
+                ReactWithBasic(cause, u, patient, "Enemy fell below 30%", effectiveness: 25);
             }
         }
     }

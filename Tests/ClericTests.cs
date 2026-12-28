@@ -66,10 +66,10 @@ public class ClericTests
     {
         var ally = Ally with { OpeningGauge = 1900, Speed = 20 };
         var healer = Cleric with { Reaction = Mercy, OpeningGauge = Battle.FullGauge };
-        var second = Hit(150) with { Id = 4, Cell = new(2, Rank.Front), Speed = 50 };
+        var second = Hit(75) with { Id = 4, Cell = new(2, Rank.Front), Speed = 50 };
         var run = Run(1, ally, healer, Hit(950), second);
         Assert.Equal(2, run.Events.Count(e => e.Action == "Mercy" && e.Kind == EventKind.Heal));
-        Assert.Equal(200, At(run, 0, ally).Hp);
+        Assert.Equal(125, At(run, 0, ally).Hp);
         Assert.Equal(115m, At(run, 0, ally).Readiness);
         Assert.Equal(1, Assert.Single(run.Events, e => e.Actor == 1 && e.Kind == EventKind.Chosen).Tick);
         Assert.Equal(16m, At(run, 1, ally).Readiness);
@@ -77,13 +77,13 @@ public class ClericTests
 
     [Theory]
     [InlineData(750, 250)]
-    [InlineData(760, 465)]
+    [InlineData(760, 353)]
     [InlineData(1000, 0)]
     public void MercyChecksStrictSurvivalThresholdAndUsesTriage(int damage, int hp)
     {
         var run = Run(1, Ally, Cleric with { DivineTriage = true, Reaction = Mercy }, Hit(damage));
         Assert.Equal(hp, At(run, 0, Ally).Hp);
-        Assert.Equal(hp == 465 ? 10m : 0m, At(run, 0, Ally).Readiness);
+        Assert.Equal(hp == 353 ? 10m : 0m, At(run, 0, Ally).Readiness);
     }
 
     [Theory]

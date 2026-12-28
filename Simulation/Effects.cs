@@ -140,7 +140,8 @@ public static partial class Simulation
             Target? area = null, bool piercing = false, int effectiveness = 100)
         {
             // One wave commits every impact before any death bonuses, healing or counters.
-            List<Unit> fallen = [], hurt = [];
+            List<Unit> fallen = [];
+            List<(Unit Patient, bool Crossed)> hurt = [];
             List<Incoming> wave = [];
             if (area is { } scope)
             {
@@ -174,9 +175,9 @@ public static partial class Simulation
                 if (survivors.Length == 1) Reveal(survivors[0], "Last survivor");
             }
             Observe();
-            foreach (var recipient in hurt.DistinctBy(u => u.Id))
+            foreach (var (recipient, crossed) in hurt)
             {
-                ThresholdReactions(attack, recipient);
+                ThresholdReactions(attack, recipient, crossed);
                 React(attack, recipient, actor, Trigger.Damaged);
             }
         }

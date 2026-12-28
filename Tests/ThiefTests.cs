@@ -144,16 +144,41 @@ public class ThiefTests
     }
 
     [Theory]
-    [InlineData(110, 300)]
-    [InlineData(90, 0)]
+    [InlineData(110, 305)]
+    [InlineData(90, 267)]
     public void MercyAndOpportunistRecheckAfterFasterReaction(int healerSpeed, int hp)
     {
         var r = Run(1, Thief with { Reaction = Opportunity, Hooded = true },
-            Ally with { OpeningGauge = Ready, Basic = Hit(850) }, Foe,
+            Ally with { OpeningGauge = Ready, Basic = Hit(770) }, Foe,
             Other with { Reaction = Skill("recover").Reaction, Speed = healerSpeed });
         Assert.Equal(hp, At(r, 0, Foe).Hp);
-        Assert.Equal(hp > 0, At(r, 0, Thief).Stealth);
-        Assert.Single(r.Events, e => e.Kind == EventKind.Reaction);
+        Assert.Equal(healerSpeed > Thief.Speed, At(r, 0, Thief).Stealth);
+        Assert.Equal(healerSpeed > Thief.Speed ? 1 : 2, r.Events.Count(e => e.Kind == EventKind.Reaction));
+    }
+
+    [Theory]
+    [InlineData(750, 100, false, 1)] // Both HP values below 30% after the reaction refreshes
+    [InlineData(765, 50, true, 2)]   // Mercy with Triage heals from 197 to 310 before the second crossing
+    [InlineData(700, 1, false, 1)]   // landing exactly at 30% does not count
+    public void OpportunistRequiresANewCrossing(int opening, int followup, bool mercy, int count)
+    {
+        var thief = Thief with { Reaction = Opportunity, Orders = [new(Skill("feedback").Action!)] };
+        var attacker = Ally with { Speed = 90, OpeningGauge = Ready, Basic = Hit(followup),
+            Orders = [new(Hit(opening), Condition.OddTurn)] };
+        var r = Run(23, thief, attacker, Foe, Other with { DivineTriage = true, Reaction = mercy ? Skill("recover").Reaction : null });
+        var attacks = Hits(r, thief).ToArray();
+        Assert.Equal(count, attacks.Length);
+        Assert.Equal(opening == 700 ? 23 : 0, attacks[0].Tick);
+        Assert.All(attacks, e => Assert.Equal(25, e.Detail!.Effectiveness));
+        Assert.Equal(opening == 750, At(r, 23, thief).ReactionReady);
+    }
+
+    [Fact]
+    public void MageOpportunityChainsAtHalfOfQuarterPowerAndKeepsItsBasic()
+    {
+        var mage = (Company.Start().Members[3] with { Position = Thief.Cell }).Deploy() with { Reaction = Opportunity };
+        var r = Run(29, mage, Ally with { OpeningGauge = Ready, Basic = Hit(710) }, Foe, Other);
+        Assert.Equal(new int?[] { 38, 19, 150, 75 }, Hits(r, mage).Select(e => e.Amount));
     }
 
     [Fact]
@@ -164,7 +189,7 @@ public class ThiefTests
             Foe with { Speed = 50, OpeningGauge = Ready });
         var hit = Hits(r, knight).Single();
         Assert.Equal("Opportunist", hit.Action);
-        Assert.Equal(220, hit.Amount);
+        Assert.Equal(70, hit.Amount);
         Assert.Equal(20, hit.Detail!.SteelBonus);
         Assert.Equal(0, At(r, 0, knight).Prevented);
         Assert.Contains(knight.Id, At(r, 0, Foe).TargetedBy);
@@ -195,7 +220,7 @@ public class ThiefTests
         var response = Hits(r, thief).Single();
         Assert.Equal(20, response.Tick);
         Assert.Equal("Throwing Knife", response.Weapon);
-        Assert.Equal(150, response.Amount);
+        Assert.Equal(38, response.Amount);
         Assert.False(At(r, 20, thief).Stealth);
     }
 

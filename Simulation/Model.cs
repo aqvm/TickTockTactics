@@ -51,7 +51,7 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
     // One fixed-point step is 1/20 Readiness. Retain overflow between turns.
     public const int FullGauge = 100 * TicksPerSecond;
     public static decimal Readiness(int gauge) => (decimal)gauge / TicksPerSecond;
-    public const string RulesVersion = "11";
+    public const string RulesVersion = "13";
     public const string RandomVersion = "splitmix32-v1";
 
     internal void Validate()
