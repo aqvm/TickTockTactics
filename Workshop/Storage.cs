@@ -17,6 +17,28 @@ public static class Storage
     {
         var json = JsonSerializer.Serialize(new SaveFile(3, company), Options);
         Parse(json);
+        Write(path, json);
+    }
+
+    private sealed record CampaignSave(int Version, Campaign Campaign);
+
+    public static void SaveCampaign(string path, Campaign campaign)
+    {
+        campaign.Validate();
+        Write(path, JsonSerializer.Serialize(new CampaignSave(2, campaign), Options));
+    }
+
+    public static Campaign LoadCampaign(string path)
+    {
+        var data = JsonSerializer.Deserialize<CampaignSave>(File.ReadAllText(path), Options);
+        if (data is not { Version: 1 or 2, Campaign: { } campaign })
+            throw new InvalidDataException("Unsupported campaign save.");
+        campaign.Validate();
+        return campaign;
+    }
+
+    private static void Write(string path, string json)
+    {
         var temp = path + ".tmp";
         File.WriteAllText(temp, json);
         if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
@@ -101,7 +123,13 @@ public static class Storage
         var file = JsonSerializer.Deserialize<SaveFile>(json, Options);
         if (file is not { Version: 3, Company: { } company } || company.Members.IsDefault ||
             company.Members.Length != 4) throw new InvalidDataException("Unsupported workshop save.");
-        var expected = Company.Start().Members.Select(m => m.Id);
+        ValidateRoster(company, Company.Start());
+        return company;
+    }
+
+    internal static void ValidateRoster(Company company, Company template)
+    {
+        var expected = template.Members.Select(m => m.Id);
         if (!expected.SequenceEqual(company.Members.Select(m => m.Id)))
             throw new InvalidDataException("Invalid roster IDs.");
         HashSet<Cell> occupied = [];
@@ -128,6 +156,5 @@ public static class Storage
                     throw new InvalidDataException("Invalid ability slots.");
             }
         }
-        return company;
     }
 }

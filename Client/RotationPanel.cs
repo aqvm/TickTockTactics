@@ -59,6 +59,28 @@ public partial class Practice
         _ => "Automatic"
     };
 
+    private void OpeningTimeline()
+    {
+        if (!ReferenceEquals(company, previewFor) || previewSeed != seed)
+        {
+            previewFor = company;
+            previewSeed = seed;
+            preview = null;
+            problem = null;
+            try
+            {
+                var friends = company.Members.Where(r => r.Position != null).Select(r => r.Deploy()).ToArray();
+                if (friends.Length > 0) preview = Rotations.Preview(friends, WindowTicks, seed);
+                else problem = "Place recruits in Formation to preview.";
+            }
+            catch (InvalidOperationException e) { problem = e.Message; }
+        }
+        Text(68, 475, "Opening timeline", 26, Ivory, true);
+        Text(305, 473, "Friendly effects only    /    No incoming attacks or Prescience    /    Hover a beat for details", 16, Muted);
+        if (preview == null) { Text(68, 540, problem ?? "", 18, Gold); return; }
+        DrawTimeline(preview, false);
+    }
+
     private void RotationPanel()
     {
         Text(68, 337, Kit.IsHerald ? "The Herald renews the flag every turn. Choose three supports in Abilities." :
@@ -78,24 +100,7 @@ public partial class Practice
             if (Definitions.ContainsKey(name)) buttons.Add((area, () => { }, name));
         }
 
-        if (!ReferenceEquals(company, previewFor) || previewSeed != seed)
-        {
-            previewFor = company;
-            previewSeed = seed;
-            preview = null;
-            problem = null;
-            try
-            {
-                var friends = company.Members.Where(r => r.Position != null).Select(r => r.Deploy()).ToArray();
-                if (friends.Length > 0) preview = Rotations.Preview(friends, WindowTicks, seed);
-                else problem = "Place recruits in Formation to preview.";
-            }
-            catch (InvalidOperationException e) { problem = e.Message; }
-        }
-        Text(68, 475, "Opening timeline", 26, Ivory, true);
-        Text(305, 473, "Friendly effects only    /    No incoming attacks or Prescience    /    Hover a beat for details", 16, Muted);
-        if (preview == null) { Text(68, 540, problem ?? "", 18, Gold); return; }
-        DrawTimeline(preview, false);
+        OpeningTimeline();
         if (pressed >= 0)
         {
             var skill = Kit.Slots[pressed];

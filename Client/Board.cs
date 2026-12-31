@@ -1,4 +1,5 @@
 using Godot;
+using TickTockTactics.Workshop;
 using TickTockTactics;
 using static TickTockTactics.BellTolls;
 
@@ -90,6 +91,8 @@ public partial class Practice
                 if (s.Poison is { } poison) Text(p.X + 8, p.Y + 87, $"Poison ×{poison.Stacks}", 12, Red);
                 if (s.Slow != null || s.Haste)
                     Text(p.X + 152, p.Y + 16, s.Slow != null && s.Haste ? "±5 SPD" : s.Haste ? "+5 SPD" : "−5 SPD", 12, s.Slow != null ? Red : Mint);
+                if (s.ExposurePercent != 100) Text(p.X + 78, p.Y + 87, s.ExposurePercent < 100 ? "Braced ×¼" : "Vent ×2", 12, Mint);
+                if (s.ChargePercent != 100) Text(p.X + 150, p.Y + 87, "Stoke ×2", 12, Gold);
                 if (s.HitsLeft > 0) Text(p.X + 80, p.Y + 87, $"−{s.Protection}% ×{s.HitsLeft}", 12, Mint);
                 if (s.Sanctuary) Text(p.X + 142, p.Y + 87, "Sanctuary", 12, Gold);
             }
@@ -195,7 +198,20 @@ public partial class Practice
             foreach (int sign in new[] { -1, 1 })
                 DrawCircle(new(12 * sign, -12 * sign), 3, Gold);
         }
-        else if (sands && id == 8)
+        else if (run != null && id is 20 or 21)
+        {
+            // A press with a glowing billet under the hammer.
+            DrawRect(new(-6, -23, 12, 10), c);
+            Shape(c, new(-19,-14), new(19,-14), new(19,-4), new(11,3), new(-11,3), new(-19,-4));
+            DrawRect(new(-10, 7, 20, 4), Gold);
+            Shape(c, new(-19,13), new(19,13), new(12,20), new(-12,20));
+        }
+        else if (run != null && id == 22)
+        {
+            Shape(c, new(-17,7), new(-11,-11), new(-5,-3), new(3,-24), new(16,0), new(14,13), new(0,21), new(-11,17));
+            Shape(Gold, new(-8,11), new(3,-5), new(8,11), new(0,18));
+        }
+        else if ((sands || ActiveContract == Contracts.Sands) && id == 8)
         {
             DrawCircle(Vector2.Zero, 19, c, false, 4, true);
             DrawArc(Vector2.Zero, 24, 0, Mathf.Pi, 24, Gold, 2, true);
@@ -222,7 +238,7 @@ public partial class Practice
             }
             else Shape(cloth, new(-9, -8), new(4, -3), new(6, 18), new(-2, 13), new(-9, 19));
         }
-        else if (barrage && id is Guard or Keeper)
+        else if (run == null && barrage && id is Guard or Keeper)
         {
             DrawArc(new(-9, 0), 21, -Mathf.Pi / 2, Mathf.Pi / 2, 30, c, 3, true);
             DrawLine(new(-9,-21), new(-9,21), c, 1);
@@ -232,7 +248,7 @@ public partial class Practice
                 Shape(Gold, new(15,y-4), new(23,y), new(15,y+4));
             }
         }
-        else if (grotto && id == Keeper)
+        else if ((run == null && grotto || ActiveContract == Contracts.GardenTrial) && id == Keeper)
         {
             Shape(c, new(-23, 1), new(-19, -9), new(-10, -18), new(0, -21), new(10, -18),
                 new(19, -9), new(23, 1), new(12, 5), new(-12, 5));
@@ -241,7 +257,7 @@ public partial class Practice
             DrawCircle(new(2, -12), 4, Ink);
             DrawCircle(new(12, -4), 2, Ink);
         }
-        else if (grotto && id == Guard)
+        else if ((run == null && grotto || ActiveContract == Contracts.GardenTrial) && id == Guard)
         {
             Shape(c, new(-20, -19), new(-7, -11), new(0, -23), new(7, -11), new(20, -19),
                 new(10, 4), new(18, 18), new(5, 12), new(0, 23), new(-5, 12), new(-18, 18), new(-10, 4));

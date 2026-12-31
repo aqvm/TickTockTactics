@@ -56,6 +56,8 @@ public partial class Practice
         string rally = d.Rally == 1m ? "" : $"    Rally ×{d.Rally:0.####}";
         string spell = e.Chain ? "    Chain ×½" : e.Focused ? "    Focal Point ×2" : "";
         if (e.Feedback > 0) spell += $"    Feedback +{e.Feedback}%";
+        if (d.ExposurePercent != 100) spell += $"    Shell ×{d.ExposurePercent/100m}";
+        if (d.ChargePercent != 100) spell += $"    Stoke ×{d.ChargePercent/100m}";
         string raw = $"Damage {d.Raw}{steel}{boost}{rally}{spell}";
         Text(860, 287, raw, Math.Clamp((int)(500 * 16 / Sans.GetStringSize(raw, fontSize: 16).X), 11, 16), Ivory);
         Text(860, 320, $"{(d.Redirected ? "Redirected" : "Target")} share    {d.Share}{(d.Backstab ? "    /    Backstab +50%" : "")}", 17, Ivory);
@@ -155,6 +157,8 @@ public partial class Practice
         if (status.Poison is { } p) effects.Add($"Poison ×{p.Stacks} ({TimeAt(p.Expires - Tick)})");
         if (status.Sanctuary) effects.Add("Sanctuary");
         if (status.HitsLeft > 0) effects.Add($"−{status.Protection}% × {status.HitsLeft}");
+        if (status.ChargePercent != 100) effects.Add("Next attack ×2");
+        if (status.ExposurePercent != 100) effects.Add($"Incoming hits ×{status.ExposurePercent/100m}");
         if (status.Empowered) effects.Add("+20% next offense");
         if (status.Prevented > 0) effects.Add($"Steel +{status.StoredDamage}");
         string info = $"Speed {status.Speed}   Power {Actor(selected).Power}" + (status.Rally == 1m ? "" : $"   Rally ×{status.Rally:0.####}");
@@ -165,7 +169,7 @@ public partial class Practice
             e.Kind is EventKind.Chosen or EventKind.Forfeit);
         if (last != null)
         {
-            string label = last.Kind == EventKind.Forfeit ? "Turn forfeited" : Actor(selected).StandardBearer ? last.Action : $"{last.Action}   >   {(last.AreaStart is int lane ? lane == 0 ? "Left 2×2" : "Right 2×2" : last.Target == null ? last.Action == "Caltrops" ? "Front rank" : "All enemies" : NameOf(last.Target))}";
+            string label = last.Kind == EventKind.Forfeit ? "Turn forfeited" : Actor(selected).StandardBearer ? last.Action : $"{last.Action}   >   {(last.AreaStart is int lane ? lane == 0 ? "Left 2×2" : "Right 2×2" : last.Target == null ? last.Action == "Caltrops" ? "Front rank" : last.Action == "Hammerfall" ? "Leading rank" : "All enemies" : NameOf(last.Target))}";
             Text(860, 250, $"{TimeAt(last.Tick)}    {label}", 20, Mint);
             if (friend)
             {

@@ -6,13 +6,14 @@ public static partial class Simulation
     {
         private void Apply(Entry action, Unit actor, Unit target, Ability ability)
         {
-            bool area = ability.Target is Target.AllEnemies or Target.FrontEnemies or Target.Square;
+            bool area = ability.Target is Target.AllEnemies or Target.FrontEnemies or Target.LeadingRank or Target.Square;
             if (area) action = action with { Target = null };
             var source = state[actor.Id];
             bool blessed = false;
             bool offensive = actor.Side != target.Side &&
                 ability.Effects.Any(e => e.Kind == EffectKind.Damage);
             bool magical = offensive && ability.Effects.Any(e => e.Kind == EffectKind.Damage && e.Type == DamageType.Magical);
+            if (offensive) action = action with { ChargePercent = source.ChargePercent };
             if (magical) action = action with { Feedback = source.Feedback };
             events.Add(action);
             if (!area && offensive)
@@ -25,7 +26,7 @@ public static partial class Simulation
                 state[actor.Id] = source with
                 {
                     Empowered = source.Empowered && !empowered, Prevented = 0,
-                    Feedback = magical ? 0 : source.Feedback
+                    ChargePercent = 100, Feedback = magical ? 0 : source.Feedback
                 };
 
             // Divide the flat bonus once. Odd points go to the earlier attacks.
@@ -45,6 +46,12 @@ public static partial class Simulation
                     if (effect.BonusRoll > 0) amount += (int)Next((uint)effect.BonusRoll + 1);
                     switch (effect.Kind)
                     {
+                        case EffectKind.HitExposure:
+                            state[actor.Id] = state[actor.Id] with { ExposurePercent = amount };
+                            break;
+                        case EffectKind.ChargeAttack:
+                            state[actor.Id] = state[actor.Id] with { ChargePercent = amount };
+                            break;
                         case EffectKind.Hasten:
                             foreach (var ally in Companions(actor))
                             {
@@ -185,6 +192,9 @@ public static partial class Simulation
         private void Impact(Entry attack, Unit actor, Unit target, Effect effect, decimal raw, int steel,
             bool empowered, bool piercing, List<Incoming> wave, int effectiveness)
         {
+            // A stance modifies the original hit before interception and defenses.
+            int exposure = effect.Hit ? state[target.Id].ExposurePercent : 100;
+            raw *= (attack.ChargePercent / 100m) * (exposure / 100m);
             bool backstab = effect.Hit && CanBackstab(actor, target);
             if (backstab) raw *= 1.5m;
             // Interpose is a pre-mitigation reaction. Only split the original target's
@@ -235,7 +245,8 @@ public static partial class Simulation
                 };
                 var detail = new DamageDetail(effect.Type, effect.Hit, RoundAmount(raw), amount, amount - afterPercent,
                     armor, steel, empowered, recipient != target, mitigated - dealt, state[actor.Id].Rally, banked, backstab, piercing,
-                    effect.PowerPercent, effectiveness, afterPercent - defended);
+                    effect.PowerPercent, effectiveness, afterPercent - defended,
+                    ExposurePercent: exposure, ChargePercent: attack.ChargePercent);
                 wave.Add(new(recipient, dealt, attack with { Target = recipient.Id, Detail = detail }));
             }
         }
