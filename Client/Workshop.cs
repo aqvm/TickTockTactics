@@ -182,8 +182,16 @@ public partial class Practice
     private void WorkshopView()
     {
         Text(46, 42, original == null ? "T I C K   T O C K     /     C O M P A N Y" : $"T R I A L    {sampleIndex + 1:D2}    /    {Samples.List.Length:D2}", 14, Gold);
-        if (original == null)
+        if (campaign != null)
         {
+            Text(44, 94, "Campaign roster", 43, Ivory, true);
+            Text(480, 64, "Choose a recruit below. Click Formation to change the party.", 17, Muted);
+            Button(1110, 38, 282, "Save & return to hall", ToMap, true);
+        }
+        else if (original == null)
+        {
+            Button(480, 84, 154, "Try Relay", () => Sample(Array.FindIndex(Samples.List, t => t.Name == "Relay")), h: 32);
+            Button(963, 84, 182, "Campaign", OpenCampaign, true, h: 32);
             Text(44, 94, "Character workshop", 43, Ivory, true);
             Button(480, 38, 154, "Try teams", () => Sample(0));
             Button(645, 38, 152, "How to play", () => Pin("Rotation"));
@@ -197,12 +205,23 @@ public partial class Practice
             Button(809, 38, 142, "Previous", () => Sample(sampleIndex - 1));
             Button(963, 38, 182, "Next team", () => Sample(sampleIndex + 1));
         }
-        Button(1157, 38, 235, "Test formation", Deploy, true);
+        if (campaign == null) Button(1157, 38, 235, "Test formation", Deploy, true);
+        if (campaign == null) Button(1157, 84, 235, "Bell Foundry   /   4 waves", Embark, h: 32);
 
         for (int i = 0; i < company.Members.Length; i++)
         {
             int index = i;
             var r = company.Members[i];
+            if (campaign != null)
+            {
+                int left = 48 + i*225;
+                var card = new Rect2(left, 123, 217, 94);
+                Box(card, member == i ? Slate : Panel, member == i ? Gold : card.HasPoint(mouse) ? Muted : Rim);
+                Text(left+12, 160, r.Name, 21, Ivory, true);
+                Text(left+12, 192, $"{r.Current.Primary}  /  {PlaceLabel(r)}", 14, r.Position == null ? Muted : Mint);
+                buttons.Add((card, () => SelectMember(index), null));
+                continue;
+            }
             float x = 48 + 338 * i;
             var area = new Rect2(x, 123, 330, 94);
             Box(area, member == i ? Slate : Panel, member == i ? Gold : area.HasPoint(mouse) ? Muted : Rim);
@@ -233,11 +252,11 @@ public partial class Practice
             case 3: Formation(); break;
         }
         string? issue = Person.Issues().FirstOrDefault();
-        var note = message != "" ? message : issue ?? Briefing.Hint;
+        var note = message != "" ? message : issue ?? (campaign == null ? Briefing.Hint : "Win waves to learn abilities in your primary job. Equipped skills stay locked during an expedition.");
         int noteSize = Math.Clamp((int)(850 * 16 / Math.Max(1, Sans.GetStringSize(note, fontSize: 16).X)), 11, 16);
         Text(48, 829, note, noteSize, message != "" ? Gold : issue == null ? Muted : Red);
-        Button(914, 813, 150, $"Seed   {seed}   >", () => seed = seed >= 65 ? 42 : seed + 1);
-        Button(1075, 813, 317, $"Encounter   /   {Briefing.Title}   >", () =>
+        if (campaign == null) Button(914, 813, 150, $"Seed   {seed}   >", () => seed = seed >= 65 ? 42 : seed + 1);
+        if (campaign == null) Button(1075, 813, 317, $"Encounter   /   {Briefing.Title}   >", () =>
         {
             if (ninth) { encounter = null; rival = "Cannons"; }
             else if (encounter is { } foe) encounter = Next(foe, Enum.GetValues<Encounter>());
@@ -248,7 +267,7 @@ public partial class Practice
             }
             message = "";
         });
-        Text(48, 864, original != null ? "Trial edits last until you change teams or return. Your company save stays untouched." : "Save company writes the entire workshop to disk. Reload replaces unsaved changes.", 15, Muted);
+        Text(48, 864, campaign != null ? "Return to the hall to save the entire roster, including builds and formation." : original != null ? "Trial edits last until you change teams or return. Your company save stays untouched." : "Save company writes the entire workshop to disk. Reload replaces unsaved changes.", 15, Muted);
         if (pickPrimary is bool primary) ChooseJob(primary);
         else if (!input.Visible)
         {
@@ -285,6 +304,11 @@ public partial class Practice
         foreach (var job in Catalog.Jobs)
         {
             int y = 284 + (int)job.Id * 62;
+            if (campaign?.Available(job.Id) == false)
+            {
+                Text(392, y+26, $"{job.Id}    /    Clear {Contracts.All.Single(c => c.Reward == job.Id).Route.Name} to unlock.", 17, Muted);
+                continue;
+            }
             if (!primary && job.Id == Job.Herald)
             {
                 Text(392, y + 26, "Herald supports and reactions are available to every job.", 16, Muted);
@@ -349,7 +373,7 @@ public partial class Practice
         {
             UpdatePerson(Person.Save(name));
             preset = Array.IndexOf(Person.Presets.Keys.Order(StringComparer.Ordinal).ToArray(), name);
-            message = "Build stored. Save company to keep it on disk.";
+            message = campaign != null ? "Build stored. Return to the hall to save." : "Build stored. Save company to keep it on disk.";
         }));
         Button(251, 683, 165, "Apply build", () =>
         {
@@ -364,20 +388,30 @@ public partial class Practice
         var job = Catalog.Profile(Kit.Primary);
         Text(494, 343, "Identity", 28, Ivory, true);
         Button(700, 316, 184, "Rename", () => Ask("Recruit name", Person.Name, name => UpdatePerson(Person with { Name = name })));
-        Button(1050, 316, 308, "Roll balanced aptitudes", () => UpdatePerson(Person with { Aptitude = Aptitude.Sample(Random.Shared) }));
-        void Tune(int x, string name, int value, int limit, Func<int, Aptitude> change)
+        if (campaign != null)
         {
-            Text(x, 405, $"{name}   {value:+0;-0;0}%", 18, Mint);
-            Button(x + 222, 376, 56, "-", () => UpdatePerson(Person with { Aptitude = change(Math.Max(-limit, value - 1)) }));
-            Button(x + 288, 376, 56, "+", () => UpdatePerson(Person with { Aptitude = change(Math.Min(limit, value + 1)) }));
+            Text(496, 401, $"HP aptitude {a.Hp:+0;-0;0}%     /     Speed aptitude {a.Speed:+0;-0;0}%", 19, Mint);
+            var identity = Catalog.Trait(a.Trait);
+            Text(496, 447, $"{identity.Label}    /    {Bonus(identity.Bonus)}", 18, Ivory);
+            Text(496, 496, "Aptitudes and traits stay with this recruit through every job change.", 16, Muted);
         }
-        Tune(496, "HP aptitude", a.Hp, 10, n => a with { Hp = n });
-        Tune(940, "Speed aptitude", a.Speed, 5, n => a with { Speed = n });
-        var trait = Catalog.Trait(a.Trait);
-        Button(496, 442, 246, $"Trait    /    {trait.Label}   >", () =>
-            UpdatePerson(Person with { Aptitude = a with { Trait = Next(trait, Catalog.Traits.ToArray()).Id } }));
-        Text(762, 469, $"{Bonus(trait.Bonus)}    /    cost {trait.Cost}      Total budget  {a.Cost:+0;-0;0}", 17, Muted);
-        Text(496, 510, "Balanced rolls aim for zero. Speed costs twice as much as HP. Manual edits are free.", 16, Muted);
+        else
+        {
+            Button(1050, 316, 308, "Roll balanced aptitudes", () => UpdatePerson(Person with { Aptitude = Aptitude.Sample(Random.Shared) }));
+            void Tune(int x, string name, int value, int limit, Func<int, Aptitude> change)
+            {
+                Text(x, 405, $"{name}   {value:+0;-0;0}%", 18, Mint);
+                Button(x + 222, 376, 56, "-", () => UpdatePerson(Person with { Aptitude = change(Math.Max(-limit, value - 1)) }));
+                Button(x + 288, 376, 56, "+", () => UpdatePerson(Person with { Aptitude = change(Math.Min(limit, value + 1)) }));
+            }
+            Tune(496, "HP aptitude", a.Hp, 10, n => a with { Hp = n });
+            Tune(940, "Speed aptitude", a.Speed, 5, n => a with { Speed = n });
+            var trait = Catalog.Trait(a.Trait);
+            Button(496, 442, 246, $"Trait    /    {trait.Label}   >", () =>
+                UpdatePerson(Person with { Aptitude = a with { Trait = Next(trait, Catalog.Traits.ToArray()).Id } }));
+            Text(762, 469, $"{Bonus(trait.Bonus)}    /    cost {trait.Cost}      Total budget  {a.Cost:+0;-0;0}", 17, Muted);
+            Text(496, 510, "Balanced rolls aim for zero. Speed costs twice as much as HP. Manual edits are free.", 16, Muted);
+        }
         Text(496, 564, "Jobs", 28, Ivory, true);
         Button(496, 584, 399, $"Primary    /    {Kit.Primary}    >", () => pickPrimary = true);
         if (Kit.IsHerald)

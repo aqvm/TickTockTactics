@@ -10,13 +10,13 @@ public readonly record struct Cell(int Lane, Rank Rank)
         Math.Abs(Lane - other.Lane) + Math.Abs((int)Rank - (int)other.Rank) == 1;
 }
 
-public enum Target { Melee, Ranged, Ally, AdjacentAlly, Formation, Self, AllEnemies, FrontEnemies, Behind, Basic, Square, Partner, OtherAlly }
+public enum Target { Melee, Ranged, Ally, AdjacentAlly, Formation, Self, AllEnemies, FrontEnemies, Behind, Basic, Square, Partner, OtherAlly, LeadingRank }
 public enum Condition { Always, BelowPercent, LethalWithinSecond, BasicUnavailable, GaugeAtLeast, Unprotected, PoisonStacks, WithoutSanctuary, Backstab, Slowed, NotSlowed, AreaCount, FeedbackAtLeast, OddTurn, Preparing, Unhastened }
 public enum Selector { Default, LowestHealth, HighestHealth, NextReady, Self, Fewest, Left, Right }
 public enum Trigger { Damaged, Healed, AdjacentHit, AllyInDanger, Fallen, Opportunity, EnemyMoved, LethalMagic }
 public sealed record Reaction(string Name, Trigger On, Effect? Effect = null, bool TargetSelf = false);
 public enum DamageType { Physical, Magical }
-public enum EffectKind { Heal, Damage, ReduceReadiness, Formation, Poison, Purify, Sanctuary, PlantFlag, SwapAndHide, Feedback, Swap, Displace, UseBasic, Hasten, FutureFocus, Stitch }
+public enum EffectKind { Heal, Damage, ReduceReadiness, Formation, Poison, Purify, Sanctuary, PlantFlag, SwapAndHide, Feedback, Swap, Displace, UseBasic, Hasten, FutureFocus, Stitch, HitExposure, ChargeAttack }
 public sealed record Effect(EffectKind Kind, int Amount = 0, int BonusRoll = 0, DamageType Type = DamageType.Physical, bool Hit = true, int SlowTurns = 0, int PowerPercent = 0);
 public sealed record Ability(string Name, Target Target, ImmutableArray<Effect> Effects, int Attacks = 1, int Effectiveness = 100, bool Exploit = false);
 
@@ -51,7 +51,7 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
     // One fixed-point step is 1/20 Readiness. Retain overflow between turns.
     public const int FullGauge = 100 * TicksPerSecond;
     public static decimal Readiness(int gauge) => (decimal)gauge / TicksPerSecond;
-    public const string RulesVersion = "13";
+    public const string RulesVersion = "14";
     public const string RandomVersion = "splitmix32-v1";
 
     internal void Validate()
@@ -67,7 +67,7 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
             if (unit.Cell.Lane is < 0 or > 2 || !Enum.IsDefined(unit.Cell.Rank) ||
                 !Enum.IsDefined(unit.Side) || unit.Power <= 0 || unit.MaxHp <= 0 || unit.PhysicalArmor < 0 || unit.Orders.IsDefault ||
                 unit.Speed is < 1 or > FullGauge || unit.OpeningGauge is < 0 or > FullGauge ||
-                unit.Basic.Target is not (Target.Melee or Target.Ranged or Target.AllEnemies or Target.Self) || unit.Orders.Length > 6 || string.IsNullOrWhiteSpace(unit.Name))
+                unit.Basic.Target is not (Target.Melee or Target.Ranged or Target.AllEnemies or Target.LeadingRank or Target.Self) || unit.Orders.Length > 6 || string.IsNullOrWhiteSpace(unit.Name))
                 throw new ArgumentException($"Invalid deployment for unit {unit.Id}.");
 
             if (unit.Rotating)
@@ -139,13 +139,14 @@ public sealed record Battle(ImmutableArray<Unit> Units, uint Seed, int EndTick =
         if (a.Exploit || a.Attacks is < 1 or > 16 || a.Effectiveness is < 1 or > 100 ||
             string.IsNullOrWhiteSpace(a.Name) || !Enum.IsDefined(a.Target) ||
             a.Effects.IsDefaultOrEmpty ||
-            a.Target is Target.AllEnemies or Target.FrontEnemies or Target.Square && a.Effects.Any(e => e.Kind != EffectKind.Damage || !e.Hit) ||
+            a.Target is Target.AllEnemies or Target.FrontEnemies or Target.LeadingRank or Target.Square && a.Effects.Any(e => e.Kind != EffectKind.Damage || !e.Hit) ||
             a.Effects.Any(e => e.Kind == EffectKind.PlantFlag && a.Target != Target.Self) || a.Effects.Any(e => !Enum.IsDefined(e.Kind) || !Enum.IsDefined(e.Type) ||
                 e.Kind == EffectKind.SwapAndHide && a.Target != Target.Behind ||
                 e.Kind is EffectKind.Swap or EffectKind.UseBasic && a.Target != Target.Partner ||
                 e.Kind == EffectKind.Displace && a.Target is not (Target.Ranged or Target.Melee) ||
                 e.Kind == EffectKind.FutureFocus && a.Target != Target.OtherAlly ||
-                e.Kind is EffectKind.Feedback or EffectKind.Stitch or EffectKind.Hasten && a.Target != Target.Self ||
+                e.Kind is EffectKind.Feedback or EffectKind.Stitch or EffectKind.Hasten or EffectKind.HitExposure or EffectKind.ChargeAttack && a.Target != Target.Self ||
+                e.Kind is EffectKind.HitExposure or EffectKind.ChargeAttack && e.Amount is < 1 or > 500 ||
                 e.PowerPercent is < 0 or > 1000 || e.PowerPercent > 0 && (e.Kind != EffectKind.Damage || e.Amount != 0) ||
                 e.SlowTurns < 0 || e.SlowTurns > 0 && (e.Kind != EffectKind.Damage || !e.Hit) ||
                 e.Kind == EffectKind.Poison && e.Amount is < 1 or > 100 ||
@@ -165,7 +166,7 @@ public sealed record Entry(int Tick, EventKind Kind, int Actor, int Rule, string
     int? Target = null, int? ActionId = null, int? Sequence = null, string? Reason = null,
     Prediction? Forecast = null, int? Before = null, int? After = null, int? Amount = null,
     int? CausedBy = null, int? Attack = null, DamageDetail? Detail = null, HealDetail? Healing = null, int? InitiativeSpeed = null, RallyDetail? Bonus = null,
-    string? Weapon = null, int? AreaStart = null, int Feedback = 0, bool Chain = false, bool Focused = false, int Slot = 0, string? Scheduled = null, string? Vision = null);
+    string? Weapon = null, int? AreaStart = null, int Feedback = 0, bool Chain = false, bool Focused = false, int Slot = 0, string? Scheduled = null, string? Vision = null, int ChargePercent = 100);
 
 public sealed record RallyDetail(int MaxHp, int Speed, decimal Multiplier);
 
@@ -173,12 +174,15 @@ public sealed record HealDetail(int Base, bool Triage, int Readiness);
 
 public sealed record DamageDetail(DamageType Type, bool Hit, int Raw, int Share, int PercentBlocked,
     int ArmorBlocked, int SteelBonus, bool Empowered, bool Redirected, int Capped = 0, decimal Rally = 1m, int Banked = 0, bool Backstab = false, bool Piercing = false,
-    int PowerPercent = 0, int Effectiveness = 100, int FocusBlocked = 0, int Prevented = 0, string? Prevention = null);
+    int PowerPercent = 0, int Effectiveness = 100, int FocusBlocked = 0, int Prevented = 0, string? Prevention = null,
+    int ExposurePercent = 100, int ChargePercent = 100);
 
 public sealed record Status(int Id, int Hp, int Gauge, bool ReactionReady, int? KilledBy = null,
     int Protection = 0, int HitsLeft = 0, bool Empowered = false, int Prevented = 0, bool Sanctuary = false)
 {
     public Cell Cell { get; init; }
+    public int ExposurePercent { get; init; } = 100;
+    public int ChargePercent { get; init; } = 100;
     public int Frozen { get; init; }
     public int Hasten { get; init; }
     public int? LinkedAlly { get; init; }

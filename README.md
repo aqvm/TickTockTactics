@@ -5,6 +5,20 @@ A single-player tactical autobattler about teaching a persistent company of merc
 - [Game design document](docs/game-design.md) covers the player experience, settled decisions and proposed character rules.
 - [First playable](docs/first-playable.md) covers the architecture, encounter plan and playtest criteria.
 
+## Milestone 4 · Company Hall
+
+Run `Builds/Milestone4/TickTockTactics.exe`. Select **Campaign** in the workshop for the persistent six-person roster. Select a recruit in the hall to train them, **Career** to change jobs, or **Formation** to swap a reserve into the party. **Save & return to hall** keeps roster edits. Select **Set out** under any of the three expeditions. The workshop's **Try Relay** shortcut is separate from the campaign.
+
+Select **Field journal** under an expedition to review enemy actions and winning plans or practice a discovered wave. Press **R** at the end of a practice replay to revise the same wave. **Recall win** restores positions and rotations for compatible parties. Run `dotnet run --project Lab -c Release -- expeditions` for the [opening lineup study](docs/expeditions.md).
+
+Export with `--headless --export-release Windows ../Builds/Milestone4/TickTockTactics.exe` after creating `Builds/Milestone4/`. Run the executable with `-- --smoke` to exercise both unlocks and campaign persistence using separate test files.
+
+### The Bell Foundry · Standalone trial
+
+Choose **Bell Foundry** in the workshop. Bring two to four recruits. Rearrange slots and formation before each wave. Press **R** to skip playback and again to advance. A loss ends the attempt. See [expeditions](docs/expeditions.md) for the rules and remaining campaign work.
+
+To export this version separately, create `Builds/Foundry/` and use `--headless --export-release Windows ../Builds/Foundry/TickTockTactics.exe` with the editor invocation below.
+
 ## Four-beat rotations
 
 Four-slot rotations are the primary design. The client opens directly in the workshop. See the [reaction budget](docs/reaction-budget.md) for the Opportunist, Mage and Mercy changes. The [experiment notes](docs/rotation-experiment.md) cover controls, design decisions, the timing puzzle and results. The original tactics client and walkthrough remain in the history at `3457b07`. Earlier milestone documents describe that design.

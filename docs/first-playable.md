@@ -73,9 +73,9 @@ For default play, persist the committed input, rules version, seed and attempt I
 | 1 · Headless rescue | Two scripted teams, gauges, damage, Mend, ordered conditions, bounded forecast and readable trace | Reproduce the death and rescue at the stated ticks. Repeat with the same input and compare every event. |
 | 2 · First playable | The Bell Tolls in practice, editable orders and positions, selectable support, playback controls, nested keyword panels and decision inspector | A fresh player can explain the loss, change one thing, win and point to the decisive tick. Verify a second win without foresight. |
 | 3 · Character workshop | Four named recruits, six jobs, transferable skills, free respec, saved builds, repeatable personal traits | Take the same recruit into two fights in different roles. Save, reload and verify identical behavior. |
-| 4 · Five-contract prototype | Five authored encounters, job rewards, a persistent roster, default and practice modes | Complete a short series, recover after a default loss without retrying it and verify practice never changes the guild. |
+| 4 · Expeditions | Authored waves, boss fights, a company map, job rewards and practice | Adapt a locked party between waves and use an unlock from one expedition to solve another. |
 
-For milestone 4, try a fixed series that advances after either result. Grant job points for participation and record victories. Show a final company record. This lets us test the cost of a loss without building an economy.
+The [Company Hall](expeditions.md) links the Bell Foundry, the Shifting Sands and the Rot Garden with a six-person roster, individual job points and company-wide unlocks. The field journal supports repeatable practice and recall. The exported smoke check covers training and alternate expedition order as two ways through a difficult fight.
 
 ### Milestone 3 sequence
 

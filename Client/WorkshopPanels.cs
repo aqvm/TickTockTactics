@@ -9,7 +9,9 @@ public partial class Practice
         Text(492, 345, "Job training", 29, Ivory, true);
         Text(1080, 344, $"{Person.Remaining(school)} / {Person.Points[school]} job points", 18, Mint);
         foreach (var job in Enum.GetValues<Job>())
-            Button(485 + (int)job * 148, 373, 144, job.ToString(), () => school = job, school == job);
+            if (campaign?.Available(job) == false)
+                DrawString(Sans, new(485 + (int)job * 148, 398), $"{job} (locked)", HorizontalAlignment.Center, 144, 12, Muted);
+            else Button(485 + (int)job * 148, 373, 144, job.ToString(), () => school = job, school == job);
         bool fullKit = Catalog.Skills.Count(s => s.School == school) >= 4;
         var primary = Catalog.Profile(Kit.Primary);
         int y = fullKit ? 429 : 445;
@@ -32,7 +34,7 @@ public partial class Practice
             if (skill.Cost > 0)
                 Button(1010, y, 159, Person.Knows(skill) ? $"Refund {skill.Cost} JP" : $"Learn {skill.Cost} JP", () =>
                 {
-                    if (!Person.Knows(skill) && Person.Remaining(school) < skill.Cost) message = "Refund another skill first.";
+                    if (!Person.Knows(skill) && Person.Remaining(school) < skill.Cost) message = campaign == null ? "Refund another skill first." : $"Win a wave as a {school} or refund a skill.";
                     else UpdatePerson(Person.Train(skill));
                 });
             else Text(1040, y + 25, "Starter", 17, Muted);
@@ -81,7 +83,9 @@ public partial class Practice
                     company.Members.Any(m => m.Position == new Cell(cell.Lane, Rank.Front));
                 Text(p.X + 14, p.Y + 103, blocked ? r.Current.Primary == Job.Thief ? "Throwing Knife" : "Melee screened" : r.Current.Primary.ToString(), 17, blocked && r.Current.Primary != Job.Thief ? Red : Mint);
             }
-            buttons.Add((box, () => { company = company.Place(Person.Id, cell); message = ""; }, null));
+            buttons.Add((box, () => { if (campaign != null && r == null && Person.Position == null && company.Members.Count(m => m.Position != null) >= 4)
+                    message = "Four deployed. Select an occupied cell to replace someone.";
+                else { company = company.Place(Person.Id, cell); message = ""; } }, null));
         }
         Text(490, 701, $"Place {Person.Name} by clicking a cell. Occupants swap places.", 18, Ivory);
         string preview = formation ? $"Formation    −{15 * adjacent}% self    /    −15% to each adjacent ally" : "";

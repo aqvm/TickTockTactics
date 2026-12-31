@@ -24,6 +24,11 @@ public static partial class Simulation
 
             var enemies = living.Where(u => u.Side != actor.Side);
             if (target is Target.AllEnemies or Target.Square) return enemies;
+            if (target == Target.LeadingRank)
+            {
+                var rank = enemies.Any(u => Position(u).Rank == Rank.Front) ? Rank.Front : Rank.Back;
+                return enemies.Where(u => Position(u).Rank == rank);
+            }
             if (target == Target.FrontEnemies) return enemies.Where(u => Position(u).Rank == Rank.Front);
             enemies = enemies.Where(u => !state[u.Id].Stealth);
             if (target == Target.Ranged) return enemies;

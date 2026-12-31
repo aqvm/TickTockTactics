@@ -2,6 +2,12 @@ using TickTockTactics;
 using TickTockTactics.Workshop;
 using static Teams;
 
+if (args is ["expeditions"])
+{
+    ExpeditionStudy.Run();
+    return 0;
+}
+
 if (args is [var study, var start, var count] && study is "battery" or "opportunist" &&
     uint.TryParse(start, out var firstSeed) && int.TryParse(count, out var samplesPerRival) &&
     samplesPerRival > 0 && (long)firstSeed + samplesPerRival - 1 <= uint.MaxValue)

@@ -30,11 +30,11 @@ public partial class Practice : Node2D
         if (OS.GetCmdlineUserArgs().Contains("--smoke")) Smoke();
     }
 
-    private void Begin()
+    private void Begin(Recording? ready = null)
     {
         inspected = null;
         logOffset = 0;
-        replay = Simulation.Run(setup);
+        replay = ready ?? Simulation.Run(setup);
         cursor = 0;
         picked = pressed = -1;
         selected = setup.Units.First(u => u.Side == Side.Company).Id;
@@ -105,7 +105,7 @@ public partial class Practice : Node2D
         }
         if (ev is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Left && HandleSlot(mb)) return;
+            if (mb.ButtonIndex == MouseButton.Left && (!reading && !onMap && (run == null ? HandleSlot(mb) : HandleFieldSlot(mb)))) return;
             if (mb.Pressed && mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
             {
                 mouse = mb.Position;
@@ -117,7 +117,8 @@ public partial class Practice : Node2D
         if (key.Keycode == Key.Escape)
         {
             if (glossary.Count > 0) glossary.RemoveAt(glossary.Count - 1);
-            else picked = pressed = -1;
+            else if (reading || onMap && journal != null) CloseNotes();
+            else { picked = pressed = -1; fieldPress = fieldPick = null; }
             return;
         }
         if (key.Keycode == Key.F1) Pin(hover ?? "Formation");
@@ -135,7 +136,7 @@ public partial class Practice : Node2D
             case Key.Right: Seek(Tick + 1); break;
             case Key.Home: Seek(0); break;
             case Key.End: Seek(End); break;
-            case Key.R when !key.Echo: Edit(); break;
+            case Key.R when !key.Echo: Advance(); break;
         }
     }
 
@@ -170,14 +171,14 @@ public partial class Practice : Node2D
         pinnedCards.Clear();
         buttons.Clear();
         DrawRect(new(0, 0, 1440, 900), Ink);
-        if (replay == null) { WorkshopView(); return; }
+        if (replay == null) { if (reading || onMap && journal != null) JournalView(); else if (onMap) CampaignMap(); else if (run == null) WorkshopView(); else ExpeditionView(run); return; }
         Text(48, 43, "T I C K   T O C K     /     T A C T I C S", 14, Gold);
-        Text(46, 98, Briefing.Title, sands ? 38 : 46, Ivory, true);
+        Text(46, 98, run?.Current.Name ?? Briefing.Title, run != null || sands ? 38 : 46, Ivory, true);
         int number = encounter.HasValue ? (int)encounter.Value + 1 : 1;
-        Text(440, 55, encounter == null ? "TRIAL    /    RIVAL COMPANY" : $"PRACTICE    /    {number:D2}", 15, Mint);
-        Text(440, 86, Briefing.Goal, 18, Ivory);
+        Text(440, 55, Practicing ? $"PRACTICE    /    WAVE {journalIndex+1}" : run != null ? $"{run.Route.Name.ToUpperInvariant()}    /    {run.Index+1} OF {run.Route.Waves.Length}" : encounter == null ? "TRIAL    /    RIVAL COMPANY" : $"PRACTICE    /    {number:D2}", 15, Mint);
+        Text(440, 86, run?.Current.Brief ?? Briefing.Goal, run != null ? 15 : 18, Ivory);
         Button(950, 15, 190, showHistory ? "Board    [T]" : "Timeline    [T]", () => showHistory = !showHistory);
-        Button(1154, 42, 238, "Edit rotation    [R]", Edit, true, h: 54);
+        Button(1154, 42, 238, AdvanceLabel, Advance, true, h: 54);
         if (showHistory) HistoryPanel();
         else
         {

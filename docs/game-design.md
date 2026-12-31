@@ -16,16 +16,16 @@ The bell rings. The volley leaves Benedict barely alive. Mathilde’s Mercy buys
 | Deployment | Bring two to four characters. Place them in six cells, three columns across and two ranks deep. Units stay in place unless a skill explicitly moves them. Some contracts may cap deployment at two or three. There is no planned bonus for leaving slots empty. |
 | Combat | Continuous simulated time advances in discrete ticks. Identical starting conditions, rules and seed reproduce the fight. Keep combat variance low. |
 | Agency | All gameplay decisions precede combat. Observation controls can never change the outcome. |
-| Stakes | Default play gives one attempt per encounter. Practice permits unlimited retries. Permadeath belongs to a separate harder mode. |
+| Stakes | Losing a wave ends the expedition. Start a fresh attempt at wave one as often as desired. Practice permits unlimited wave retries. Permadeath belongs to a separate harder mode. |
 | Growth | Characters learn more ways to fight. Most increases in effective power come from interactions within and between builds. Allow respecialization. |
 | Opposition | Ordinary enemies use combinations and decision rules a player could in principle field. Disclose exceptional boss mechanics. |
 | Information | Explain visible mechanics, numbers and friendly decisions fully. Let players discover enemy behavior through observation. Highlight keywords and support pinnable, recursively nested explanations throughout. |
 
 ## Rhythms of play
 
-**Before each fight**, inspect the enemy formation, read the threat and decide what to change. Swap a job, spend earned points, swap two actions, bring a different veteran or move one person a single cell. Watch the fight. Inspect the moment that mattered. Carry the lesson into the next contract or take the fight into practice.
+**Before departure**, choose a contract, spend earned points, select two to four veterans and set their jobs, abilities, rotations and formation.
 
-**Across an expedition**, choose a route through authored encounters. A proposed structure is to take a subset of the company, choose who deploys each fight and earn temporary effects that invite unusual combinations. Telegraph upcoming threats early enough to plan around them. Route length, attrition and the consequences of a failed contract remain open.
+**Across an expedition**, face an authored sequence of waves that teach the boss mechanics. Aim for under ten minutes including planning. Inspect the current threat, rearrange formation and reorder equipped slots. Everyone starts fresh each wave, including fallen recruits. The same party and loadouts must solve every fight. See [The Bell Foundry](expeditions.md).
 
 **Across the life of the guild**, recruit and name mercenaries, open new jobs and save multiple configurations per person. A new contract should make you remember someone on the bench. Keep enough history to remember what they did for you.
 
@@ -33,7 +33,7 @@ The bell rings. The volley leaves Benedict barely alive. Mathilde’s Mercy buys
 | --- | --- |
 | Final Fantasy Tactics | A character's previous jobs should still matter today. |
 | Circadian Dice | Give each scenario a distinct mechanical question. |
-| Slay the Spire | Let the player adapt a plan to a route and temporary rewards. |
+| Campaign map | Let players choose the order of expeditions and earn new jobs that open up solutions elsewhere. |
 | Path of Exile | Consistent rules let players discover interactions the designer never prescribed. |
 | Dragon Age: Origins | Plan how companions will fight together before combat. In this game, players express that plan through timing and positioning. |
 | Crusader Kings III | Let readers follow unfamiliar terms as deeply as they want without losing their place. |
@@ -245,13 +245,13 @@ If another ability calls for a two-handed weapon, sling the buckler across the c
 
 Test readability at normal battle zoom with two otherwise identical Mages. Can a player pick out the one who can Shield Bash before either acts, without opening a tooltip? Keep the silhouette readable from the back as well as the front.
 
-## Enemy discovery · proposed disclosure policy
+## Enemy discovery · Milestone 4
 
 - **First meeting.** Show formation, job, visible health, encounter hazards and one plain-language cue about the threat. Sprites visibly telegraph the full equipped loadout from the outset. Whether to list ability names immediately or label them on first use remains open.
 - **In combat.** Reveal actions as they resolve. Show the target, timing, effects and all public causes of damage. Reveal a reaction or passive when it visibly triggers. Keep friendly forecasts and reasons for friendly fallbacks inspectable.
 - **Later meetings.** Mark previously witnessed abilities as observed on that enemy type. Distinguish past sightings from confirmed actions in the current encounter. Offer details on demand. Never require reading a complete dossier to spot the main threat.
 
-The player should be able to explain a death without knowing the opponent's whole plan. Which observations carry from practice into campaign play remains open.
+The player should be able to explain a death without knowing the opponent's whole plan. The field journal records actions and reactions performed during resolved campaign waves, including losses. Each wave has a separate record. Practice uses the current roster, gives no rewards and writes no observations. The last successful formation and rotation can be recalled when the same recruits have matching jobs and skills.
 
 ## Guardrails
 

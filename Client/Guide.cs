@@ -249,6 +249,201 @@ public partial class Practice
                 Check(replay != null, opponent);
                 Edit();
             }
+            company = Teams.Opening.Rotate();
+            var before = company;
+            seed = 42;
+            SelectMember(0);
+            await Capture("entry");
+            Click(new(1210, 95), false);
+            await Capture("foundry");
+            Check(run != null && fieldSlots.Count > 0, "Embark");
+            void Field(int i, bool down)
+            {
+                using var button = new InputEventMouseButton
+                {
+                    ButtonIndex = MouseButton.Left, Pressed = down, Position = fieldSlots[i].Area.GetCenter()
+                };
+                _Input(button);
+            }
+            var savedSlots = Kit.Slots;
+            Field(0, true);
+            Field(2, false);
+            Check(Kit.Slots[2] == savedSlots[0], "Field drag");
+            Field(0, true); Field(0, false); Field(2, true); Field(2, false);
+            Check(Kit.Slots.SequenceEqual(savedSlots), "Field click");
+            var pos = Person.Position!.Value;
+            Click(new(115 + 128*((pos.Lane+1)%3), 255), false);
+            Check(Person.Position != pos, "Field move");
+            Click(new(115 + 128*pos.Lane, 255 + 92*(int)pos.Rank), false);
+            for (int wave = 0; wave < 4; wave++)
+            {
+                Check(run!.Index == wave, "Progress");
+                FightWave();
+                if (wave == 3)
+                {
+                    selected = 20;
+                    Seek(60);
+                    await Capture("bellmaker");
+                }
+                Advance();
+                Check(Tick == End && replay != null, "Skip");
+                Advance();
+            }
+            await Capture("foundry-results");
+            Check(run!.Stage == JourneyStage.Complete, "Clear");
+            Leave();
+            Check(ReferenceEquals(before, company), "Workshop restored");
+            Sample(0);
+            Sample(Array.FindIndex(Samples.List, t => t.Name == "Relay"));
+            var trial = company;
+            Embark();
+            run!.Swap(1, 0, 2);
+            Leave();
+            Check(ReferenceEquals(company, trial) && seed == 45, "Withdrawal");
+            foreach (int change in new[] { 0, 1, 2 })
+            {
+                Embark();
+                for (int wave = 0; wave < 4; wave++)
+                {
+                    if (wave == 3 && change == 1) run!.Swap(company.Members.Single(m => m.Name == "Agnes").Id, 0, 2);
+                    if (wave == 3 && change == 2) run!.Place(company.Members.Single(m => m.Name == "Mathilde").Id, new(0, Rank.Back));
+                    FightWave();
+                    Advance();
+                    Advance();
+                }
+                Check(run!.Stage == (change == 0 ? JourneyStage.Defeat : JourneyStage.Complete), "Relay adjustment");
+                Leave();
+            }
+            RestoreCompany();
+            await Capture("workshop-entry");
+            Click(new(530,100), false);
+            Check(Samples.List[sampleIndex].Name == "Relay", "Direct Relay");
+            RestoreCompany();
+            var lab = company;
+            Storage.SaveCampaign(CampaignPath, Campaign.Start());
+            await Capture("campaign-entry");
+            Click(new(1010,100), false);
+            await Capture("company-hall");
+            Check(onMap && company.Members.Length == 6, "Campaign");
+            Click(new(1190,65), false);
+            await Capture("campaign-roster");
+            Click(new(1250,175), false);
+            Check(member == 5, "Reserve selected");
+            Click(new(1210,55), false);
+            await Capture("contracts");
+            Click(new(1250,410), false);
+            for (int wave = 0; wave < 3; wave++)
+            {
+                FightWave();
+                Advance();
+                Advance();
+            }
+            Check(trip?.Run.Stage == JourneyStage.Defeat, "Garden starter defeat");
+            Leave();
+            ExitCampaign();
+            OpenCampaign();
+            await Capture("garden-loss");
+            Click(new(1020,410), false);
+            await Capture("journal-loss");
+            Check(journalIndex == 2 && journal == Contracts.GardenTrial, "Journal after loss");
+            Click(new(162,637), false);
+            var snapshot = System.IO.File.ReadAllText(CampaignPath);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Check(Practicing && run!.WaveSeed == 44, "Practice seed");
+                FightWave();
+                Advance();
+                Advance();
+            }
+            Leave();
+            Check(snapshot == System.IO.File.ReadAllText(CampaignPath), "Practice isolation");
+            CloseNotes();
+            SelectMember(1);
+            var purify = Catalog.Skill("purify");
+            UpdatePerson(Person.Train(purify) with { Current = Kit.Toggle(purify).Rotate() });
+            ToMap();
+            Travel(Contracts.GardenTrial);
+            for (int wave = 0; wave < 3; wave++)
+            {
+                FightWave();
+                Check(replay?.Result == Outcome.CompanyWon, "Purify route");
+                Advance();
+                Advance();
+            }
+            Leave();
+            SelectMember(1);
+            UpdatePerson(Person.Train(purify) with { Current = Kit.Toggle(purify).Rotate() });
+            ToMap();
+            await Capture("garden-win");
+            Click(new(812,410), false);
+            for (int wave = 0; wave < 3; wave++)
+            {
+                await Capture("sands-" + wave);
+                Click(new(1260,65), false);
+                Check(replay?.Result == Outcome.CompanyWon, "Sands " + wave);
+                Advance();
+                Advance();
+            }
+            await Capture("campaign-rewards");
+            Check(trip!.Unlocked && saveProblem == "", "Sands reward");
+            Click(new(126,696), false);
+            await Capture("hall-cleared");
+            Click(new(556,410), false);
+            await Capture("journal-win");
+            Click(new(178,628), false);
+            await Capture("practice-sands");
+            Click(new(140,256), false);
+            Check(!Prior!.LastWin.All(p => company.Members.Single(m => m.Id == p.Id).Position == p.Cell), "Change field plan");
+            Click(new(710,70), false);
+            Check(Prior!.LastWin.All(p => company.Members.Single(m => m.Id == p.Id).Position == p.Cell), "Recall plan");
+            FightWave();
+            Check(replay?.Result == Outcome.CompanyWon, "Rehearse win");
+            Advance();
+            Advance();
+            Leave();
+            CloseNotes();
+            await Capture("hall-cleared");
+            Click(new(118,580), false);
+            await Capture("training");
+            Click(new(1070,505), false);
+            Check(Person.Learned.Contains("crosscut"), "Training");
+            ToMap();
+            ExitCampaign();
+            Check(ReferenceEquals(lab, company), "Campaign isolation");
+            OpenCampaign();
+            Check(campaign!.Available(Job.Thief) && Person.Learned.Contains("crosscut"), "Saved campaign");
+            UpdatePerson(Person.Train(Catalog.Skill("crosscut")));
+            ToMap();
+            foreach (int index in new[] { 1, 3 })
+            {
+                await Capture("hall-unlocked");
+                Click(new(90 + index%3*452, 583 + index/3*108), false);
+                await Capture("switch-training");
+                Click(new(550, 260), false);
+                await Capture("switch-career");
+                Click(new(560, 605), false);
+                await Capture("switch-job");
+                Click(new(450, 550), false);
+                Check(Kit.Primary == Job.Thief && member == index, "Assign unlocked job");
+                ToMap();
+            }
+            await Capture("second-contract");
+            Click(new(358, 410), false);
+            for (int wave = 0; wave < 4; wave++)
+            {
+                FightWave();
+                Check(replay?.Result == Outcome.CompanyWon, "Unlocked job route " + wave);
+                Advance();
+                Advance();
+            }
+            Check(trip!.Unlocked && campaign.Victories.Length == 2, "Both jobs unlocked");
+            Leave();
+            await Capture("milestone-four");
+            OpenJournal(Contracts.GardenTrial);
+            await Capture("journal-garden");
+            CloseNotes();
+            Check(Contracts.All.All(campaign.Cleared), "Full completion");
+            ExitCampaign();
             GD.Print("PRACTICE PASS");
             GetTree().Quit();
         }
